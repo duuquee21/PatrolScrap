@@ -46,28 +46,16 @@ public class TiendaDestino : MonoBehaviour
         StockCambiado?.Invoke();
     }
 
-    // Devuelve false si no hay tantas unidades: en ese caso no se quita nada
+   
+
+    // Devuelve false si no hay tantas unidades. Avisa a la UI de que el stock ha cambiado
     public bool TryQuitar(MaterialChatarra tipo, int cantidad)
     {
-        if (Cantidad(tipo) < cantidad) return false;
+        if (cantidad <= 0 || Cantidad(tipo) < cantidad) return false;
 
         _stock[tipo] -= cantidad;
         StockCambiado?.Invoke();
         return true;
     }
 
-    // TEMPORAL: stock en pantalla para comprobar que llega. La tienda real vendrá después
-    private void OnGUI()
-    {
-        GUI.color = Color.black;
-        GUI.Label(new Rect(Screen.width - 220, 10, 210, 25), "STOCK EN TIENDA");
-
-        int fila = 1;
-        foreach (KeyValuePair<MaterialChatarra, int> par in _stock)
-        {
-            if (par.Value <= 0) continue;
-            GUI.Label(new Rect(Screen.width - 220, 10 + fila * 22, 210, 25), $"{par.Key.Nombre}: {par.Value}");
-            fila++;
-        }
-    }
 }

@@ -77,4 +77,9 @@ public class GasolinaCoche : MonoBehaviour
     {
         _actual = _capacidad;
     }
+    // Si hay menos gasolina que el mínimo, la sube hasta él. Evita quedarse atascado sin dinero
+    public void AsegurarMinimo(float minimo)
+    {
+        if (_actual < minimo) _actual = Mathf.Min(_capacidad, minimo);
+    }
 }

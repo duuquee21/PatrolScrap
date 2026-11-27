@@ -119,6 +119,126 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &39442795
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 39442797}
+  - component: {fileID: 39442796}
+  - component: {fileID: 39442798}
+  m_Layer: 0
+  m_Name: TiendaModo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &39442796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 39442795}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d8b92daef442fe42b6d49d78809c1a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TiendaModo
+  _tienda: {fileID: 0}
+  _cartera: {fileID: 0}
+  _gasolina: {fileID: 0}
+  _mostrador: {fileID: 0}
+  _vista: {fileID: 0}
+  _precioGasolina: 2
+  _usarMundoEnVivo: 0
+  _colorTelon: {r: 0.08, g: 0.06, b: 0.05, a: 1}
+  _colorPanel: {r: 0.14, g: 0.11, b: 0.1, a: 0.92}
+  _colorArena: {r: 0.93, g: 0.8, b: 0.55, a: 1}
+  _colorSuelo: {r: 0.84, g: 0.66, b: 0.38, a: 1}
+  _colorBoton: {r: 0.69, g: 0.29, b: 0.08, a: 1}
+  _colorAceptar: {r: 0.2, g: 0.55, b: 0.3, a: 1}
+  _colorRechazar: {r: 0.65, g: 0.2, b: 0.18, a: 1}
+  _colorPedir: {r: 0.78, g: 0.55, b: 0.1, a: 1}
+  _colorTextoClaro: {r: 1, g: 0.94, b: 0.82, a: 1}
+  _colorOferta: {r: 0.97, g: 0.69, b: 0.31, a: 1}
+  _colorExito: {r: 0.5, g: 0.9, b: 0.45, a: 1}
+  _colorFallo: {r: 1, g: 0.45, b: 0.38, a: 1}
+  _velocidadFundido: 3
+  _pausaEntreClientes: 0.9
+  _tamanoTexto: 34
+--- !u!4 &39442797
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 39442795}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -41.58462, y: -23.03785, z: 103.83963}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &39442798
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 39442795}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9e9ac34688a46f4c9d2a0fde9345cec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Mostrador
+  _tienda: {fileID: 0}
+  _cartera: {fileID: 0}
+  _clientesPorTarde: 5
+  _subidaPorPeticion: 0.08
+  _tipos:
+  - _nombre: Normal
+    _color: {r: 0.3, g: 0.42, b: 0.55, a: 1}
+    _peso: 5
+    _ofertaMinima: 0.9
+    _ofertaMaxima: 1.4
+    _margenMinimo: 1.05
+    _margenMaximo: 1.25
+    _maximoUnidades: 5
+    _frases:
+    - Buenas. Vengo a por material.
+    - "A ver qu\xE9 tienes hoy."
+    - "\xBFQu\xE9 tal el negocio?"
+  - _nombre: "Taca\xF1o"
+    _color: {r: 0.65, g: 0.25, b: 0.18, a: 1}
+    _peso: 3
+    _ofertaMinima: 0.55
+    _ofertaMaxima: 0.85
+    _margenMinimo: 1
+    _margenMaximo: 1.1
+    _maximoUnidades: 5
+    _frases:
+    - "Est\xE1 todo car\xEDsimo \xFAltimamente..."
+    - Te doy lo justo, que no estoy para bromas.
+    - "No s\xE9 yo si esto vale tanto."
+  - _nombre: Rico
+    _color: {r: 0.72, g: 0.5, b: 0.05, a: 1}
+    _peso: 2
+    _ofertaMinima: 1.15
+    _ofertaMaxima: 1.8
+    _margenMinimo: 1.2
+    _margenMaximo: 1.6
+    _maximoUnidades: 2
+    _frases:
+    - El dinero no es problema.
+    - Dame lo mejor que tengas.
+    - Cobra y no discutamos.
 --- !u!1001 &181108705
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -286,6 +406,7 @@ MonoBehaviour:
   _materialSimulacion: {fileID: 11400000, guid: 43c5037f9731a3c4d9a45ebc5235ad66, type: 2}
   _cantidadSimulacion: 3
   _partidas: 2000
+  _cobrado: 0
 --- !u!1001 &313638382
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -359,6 +480,150 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+--- !u!1 &328494848
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 328494852}
+  - component: {fileID: 328494851}
+  - component: {fileID: 328494850}
+  - component: {fileID: 328494849}
+  m_Layer: 0
+  m_Name: CamaraPaisaje
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &328494849
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 328494848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f42dc17c796c1f4bbd722f583f4c3e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VistaPaisaje
+  _ancho: 1536
+  _alto: 504
+  _suavizado: 2
+--- !u!114 &328494850
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 328494848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
+--- !u!20 &328494851
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 328494848}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 60
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &328494852
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 328494848}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
+  m_LocalPosition: {x: -11.25, y: 1.64, z: 2.957}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -1390,13 +1655,15 @@ MonoBehaviour:
   _camara: {fileID: 330585548}
   _descarga: {fileID: 814324508}
   _tienda: {fileID: 973721064}
+  _modoTienda: {fileID: 0}
   _velocidadParada: 1.5
   _esperaMaxima: 6
   _pausaTrasParar: 1.2
   _pausaAntesDeDescargar: 0.3
   _fraccionPerdida: 0.4
+  _gasolinaMinima: 20
   _pausaTrasDescarga: 0.6
-  _duracionPantalla: 4
+  _duracionPantalla: 2
   _distanciaParaContarSalida: 20
 --- !u!4 &814324507
 Transform:
@@ -2044,12 +2311,36 @@ MonoBehaviour:
   _generador: {fileID: 0}
   _simbolo: $
   _tamanoTexto: 34
-  _colorTelon: {r: 0, g: 0, b: 0, a: 0.6}
-  _colorFondoRetrato: {r: 0.16, g: 0.2, b: 0.24, a: 1}
-  _colorPapel: {r: 0.95, g: 0.92, b: 0.84, a: 1}
-  _colorTinta: {r: 0.14, g: 0.13, b: 0.12, a: 1}
-  _colorTintaSuave: {r: 0.45, g: 0.42, b: 0.38, a: 1}
-  _colorOferta: {r: 0.1, g: 0.45, b: 0.2, a: 1}
+  _colorTelon:
+    r: 0
+    g: 0
+    b: 0
+    a: 0.6
+  _colorFondoRetrato:
+    r: 0.16
+    g: 0.2
+    b: 0.24
+    a: 1
+  _colorPapel:
+    r: 0.95
+    g: 0.92
+    b: 0.84
+    a: 1
+  _colorTinta:
+    r: 0.14
+    g: 0.13
+    b: 0.12
+    a: 1
+  _colorTintaSuave:
+    r: 0.45
+    g: 0.42
+    b: 0.38
+    a: 1
+  _colorOferta:
+    r: 0.1
+    g: 0.45
+    b: 0.2
+    a: 1
   _duracionApertura: 0.35
   _entradaRetrato: 140
   _letrasPorSegundo: 60
@@ -2064,6 +2355,31 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1256aa89cbd64be48a58d4d8d78e3054, type: 2}
   - {fileID: 11400000, guid: 107a22b01304e284699008fc5666e9f8, type: 2}
   _materialDePrueba: {fileID: 11400000, guid: 43c5037f9731a3c4d9a45ebc5235ad66, type: 2}
+  _fuente: {fileID: 0}
+  _canvas: {fileID: 0}
+  _grupo: {fileID: 0}
+  _rectRetrato: {fileID: 0}
+  _posRetrato: {x: 0, y: 0}
+  _figura: {fileID: 0}
+  _imagenRetrato: {fileID: 0}
+  _cabeza: {fileID: 0}
+  _hombros: {fileID: 0}
+  _ojoIzquierdo: {fileID: 0}
+  _ojoDerecho: {fileID: 0}
+  _textoDialogo: {fileID: 0}
+  _valorPieza: {fileID: 0}
+  _valorCantidad: {fileID: 0}
+  _valorReferencia: {fileID: 0}
+  _valorOferta: {fileID: 0}
+  _rectOferta: {fileID: 0}
+  _abierto: 0
+  _apertura: 0
+  _frase: 
+  _letras: 0
+  _fase: 0
+  _nervios: 0
+  _pulsoOferta: 0
+  _indicePrueba: 0
 --- !u!1 &1335282628
 GameObject:
   m_ObjectHideFlags: 0
@@ -2818,3 +3134,5 @@ SceneRoots:
   - {fileID: 1005864827}
   - {fileID: 512798616}
   - {fileID: 270386725}
+  - {fileID: 39442797}
+  - {fileID: 328494852}

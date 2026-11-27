@@ -20,6 +20,7 @@ public class SalidaManager : MonoBehaviour
     [SerializeField] private CamaraSprung _camara;          // Main Camera
     [SerializeField] private DescargaBotin _descarga;       // en este mismo objeto (Salida)
     [SerializeField] private TiendaDestino _tienda;         // el cubo de la tienda
+    [SerializeField] private TiendaModo _modoTienda;        // la pantalla de tienda
 
     [Header("Parada del coche")]
     [SerializeField] private float _velocidadParada = 1.5f;       // m/s: por debajo se considera parado
@@ -29,6 +30,7 @@ public class SalidaManager : MonoBehaviour
 
     [Header("Sin gasolina")]
     [SerializeField, Range(0f, 1f)] private float _fraccionPerdida = 0.4f;
+    [SerializeField] private float _gasolinaMinima = 20f;   // gasolina gratis con la que sales aunque no tengas dinero
 
     [Header("Fin de salida")]
     [SerializeField] private float _pausaTrasDescarga = 0.6f;            // s entre el último cubo y el resumen
@@ -66,6 +68,7 @@ public class SalidaManager : MonoBehaviour
         if (_descarga == null) _descarga = GetComponent<DescargaBotin>();
         if (_descarga == null) _descarga = FindFirstObjectByType<DescargaBotin>();
         if (_tienda == null) _tienda = FindFirstObjectByType<TiendaDestino>();
+        if (_modoTienda == null) _modoTienda = FindFirstObjectByType<TiendaModo>();
 
         if (_coche == null)
         {
@@ -215,6 +218,10 @@ public class SalidaManager : MonoBehaviour
     private IEnumerator ReiniciarTrasPausa()
     {
         yield return new WaitForSeconds(_duracionPantalla);
+
+        // Si hay tienda, esperamos a que el jugador la cierre antes de reiniciar la salida
+        if (_modoTienda != null) yield return _modoTienda.Abrir();
+
         Reiniciar();
     }
 
@@ -230,8 +237,8 @@ public class SalidaManager : MonoBehaviour
         // 2) La cámara se recoloca de golpe
         if (_camara != null) _camara.Recolocar();
 
-        // 3) TEMPORAL: depósito lleno. Cuando exista el dinero, la gasolina se comprará
-        _gasolina.RellenarTodo();
+        // 3) La gasolina se compra en la tienda; si no te llega, sales con una reserva mínima
+        _gasolina.AsegurarMinimo(_gasolinaMinima);
 
         // 4) Nueva salida
         _haSalido = false;
