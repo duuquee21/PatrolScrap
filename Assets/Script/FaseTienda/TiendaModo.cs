@@ -71,6 +71,15 @@ public class TiendaModo : MonoBehaviour
     private Image _imagenCuerpo;
     private Text _textoTipo;
     private Text _textoFrase;
+    private Coroutine _efectoRetrato;
+
+    // Selector de precio
+    private int _precioElegido;          // lo que pides por unidad
+    private bool _botonesActivos;        // si ahora se puede interactuar (hay un cliente esperando)
+    private Text _textoSelector;
+    private Button _botonMenos;
+    private Button _botonMas;
+    private Vector2 _posRetrato;
 
     // Información del trato y caja
     private Text _textoRestantes;
@@ -137,6 +146,7 @@ public class TiendaModo : MonoBehaviour
         _mostrador.PrecioCambiado += AlCambiarPrecio;
         _mostrador.Atendido += AlAtender;
         _mostrador.TardeTerminada += AlTerminarTarde;
+        _mostrador.ClienteReacciona += AlReaccionarCliente;
     }
 
     private void OnDisable()
@@ -148,6 +158,7 @@ public class TiendaModo : MonoBehaviour
         _mostrador.PrecioCambiado -= AlCambiarPrecio;
         _mostrador.Atendido -= AlAtender;
         _mostrador.TardeTerminada -= AlTerminarTarde;
+        _mostrador.ClienteReacciona -= AlReaccionarCliente;
     }
 
     // SalidaManager lo usa con: yield return modoTienda.Abrir();
@@ -295,9 +306,38 @@ public class TiendaModo : MonoBehaviour
 
     private void ActivarBotones(bool activos)
     {
+        _botonesActivos = activos;
         _botonAceptar.interactable = activos;
-        _botonPedir.interactable = activos;
         _botonRechazar.interactable = activos;
+        _botonMenos.interactable = activos;
+        _botonMas.interactable = activos;
+        RefrescarSelector();   // decide si "PEDIR MÁS" está activo y escribe el precio
+    }
+
+    private void ProponerPrecio()
+    {
+        _mostrador.Proponer(_precioElegido);
+    }
+
+    // Las flechas: suben o bajan el precio un paso, sin salirse de lo que permite el mostrador
+    private void CambiarPrecio(int direccion)
+    {
+        int nuevo = _precioElegido + direccion * _mostrador.PasoPrecio;
+        _precioElegido = Mathf.Clamp(nuevo, _mostrador.PrecioMinimo, _mostrador.PrecioMaximo);
+        RefrescarSelector();
+    }
+
+    // Un precio igual a lo que ya ofrece no es pedir más, así que ese botón se apaga
+    private void RefrescarSelector()
+    {
+        _textoSelector.text = _botonesActivos ? "PIDES:  " + _precioElegido + Moneda : "";
+        _botonPedir.interactable = _botonesActivos && _precioElegido > _mostrador.PrecioMinimo;
+    }
+
+    // Se propone ya un paso por encima de lo que ofrece
+    private void PrecioInicialDelSelector()
+    {
+        _precioElegido = Mathf.Min(_mostrador.PrecioMinimo + _mostrador.PasoPrecio, _mostrador.PrecioMaximo);
     }
 
     private void LimpiarMostrador()
@@ -327,12 +367,16 @@ public class TiendaModo : MonoBehaviour
         _textoFrase.text = "\"" + p.Frase + "\"";
         _grupoCliente.SetActive(true);
 
+        if (_efectoRetrato != null) { StopCoroutine(_efectoRetrato); _efectoRetrato = null; }
+        RestaurarRetrato();
+
         _textoRestantes.text = "Clientes que quedan:  " + _mostrador.ClientesRestantes;
         _textoQuiere.text = "Quiere:  " + p.Material.Nombre + "  x" + p.Cantidad;
         _textoMercado.text = "Precio habitual:  " + p.Material.ValorBase + Moneda + " por unidad";
         _textoResultado.text = "";
         MostrarOferta(p);
 
+        PrecioInicialDelSelector();
         ActivarBotones(true);
     }
 
@@ -342,6 +386,8 @@ public class TiendaModo : MonoBehaviour
         MostrarOferta(p);
         _textoResultado.text = "Vale, acepta pagar más...";
         _textoResultado.color = _colorTextoClaro;
+        PrecioInicialDelSelector();
+        RefrescarSelector();
     }
 
     private void MostrarOferta(Peticion p)
@@ -386,6 +432,58 @@ public class TiendaModo : MonoBehaviour
         LimpiarMostrador();
         _textoResultado.text = "No quedan más clientes por hoy.";
         _textoResultado.color = _colorTextoClaro;
+    }
+
+    // El cliente reacciona a tu propuesta: cambia lo que dice y se mueve un poco
+    private void AlReaccionarCliente(ReaccionCliente reaccion, string frase)
+    {
+        if (!string.IsNullOrEmpty(frase)) _textoFrase.text = "\"" + frase + "\"";
+
+        if (_efectoRetrato != null) StopCoroutine(_efectoRetrato);
+        _efectoRetrato = StartCoroutine(EfectoReaccion(reaccion));
+    }
+
+    // Contento: pequeño rebote. Duda: ladea la cabeza. Molesto o se va: tiembla y se pone rojo
+    private IEnumerator EfectoReaccion(ReaccionCliente reaccion)
+    {
+        RectTransform rt = _imagenCliente.rectTransform;
+        float duracion = reaccion == ReaccionCliente.Contento ? 0.35f : 0.55f;
+        float tiempo = 0f;
+
+        while (tiempo < duracion)
+        {
+            tiempo += Time.unscaledDeltaTime;
+            float k = Mathf.Clamp01(tiempo / duracion);   // 0 al empezar, 1 al acabar
+            float resto = 1f - k;
+
+            switch (reaccion)
+            {
+                case ReaccionCliente.Contento:
+                    rt.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(k * Mathf.PI));
+                    break;
+                case ReaccionCliente.Duda:
+                    rt.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(k * Mathf.PI * 2f) * resto);
+                    break;
+                default:   // Molesto y SeVa
+                    rt.anchoredPosition = _posRetrato + new Vector2(Mathf.Sin(k * 40f) * 10f * resto, 0f);
+                    _imagenCliente.color = Color.Lerp(new Color(1f, 0.45f, 0.4f), Color.white, k);
+                    break;
+            }
+            yield return null;
+        }
+
+        RestaurarRetrato();
+        _efectoRetrato = null;
+    }
+
+    // Deja el retrato como al principio
+    private void RestaurarRetrato()
+    {
+        RectTransform rt = _imagenCliente.rectTransform;
+        rt.anchoredPosition = _posRetrato;
+        rt.localScale = Vector3.one;
+        rt.localRotation = Quaternion.identity;
+        _imagenCliente.color = Color.white;
     }
 
     // Se llama cada vez que cambia el dinero (y al abrir la tienda)
@@ -522,6 +620,7 @@ public class TiendaModo : MonoBehaviour
         ConstruirCaja(raiz);
         ConstruirInformacion(raiz);
         ConstruirBotones(raiz);
+        ConstruirSelector(raiz);
     }
 
     // El dibujo de la tienda por dentro: ocupa toda la pantalla y tiene el hueco de la ventana transparente
@@ -622,7 +721,7 @@ public class TiendaModo : MonoBehaviour
         _imagenCliente = CrearImagen("Retrato", rg, Color.white);
         _imagenCliente.preserveAspect = true;
         Colocar(_imagenCliente.rectTransform, new Vector2(xCliente, suelo0 + 165f), new Vector2(300f, 330f));
-
+        _posRetrato = _imagenCliente.rectTransform.anchoredPosition;
         // Sin arte para un tipo de cliente: dos círculos del color del tipo
         _imagenCuerpo = CrearImagen("Cuerpo", rg, Color.gray, _spriteCirculo);
         Colocar(_imagenCuerpo.rectTransform, new Vector2(xCliente, suelo0 + 80f), new Vector2(240f, 150f));
@@ -732,22 +831,22 @@ public class TiendaModo : MonoBehaviour
         _textoQuiere = CrearTexto("Quiere", raiz, "", _tamanoTexto + 4, TextAnchor.MiddleCenter);
         _textoQuiere.color = _colorTextoClaro;
         _textoQuiere.fontStyle = FontStyle.Normal;
-        Colocar(_textoQuiere.rectTransform, new Vector2(40f, -205f), new Vector2(700f, 56f));
+        Colocar(_textoQuiere.rectTransform, new Vector2(40f, -198f), new Vector2(700f, 56f));
         Contorno(_textoQuiere);
 
         _textoOfrece = CrearTexto("Ofrece", raiz, "", _tamanoTexto, TextAnchor.MiddleCenter);
         _textoOfrece.color = _colorOferta;
-        Colocar(_textoOfrece.rectTransform, new Vector2(40f, -263f), new Vector2(700f, 50f));
+        Colocar(_textoOfrece.rectTransform, new Vector2(40f, -246f), new Vector2(700f, 50f));
         Contorno(_textoOfrece);
 
         _textoMercado = CrearTexto("Mercado", raiz, "", _tamanoTexto - 9, TextAnchor.MiddleCenter);
         _textoMercado.color = new Color(_colorTextoClaro.r, _colorTextoClaro.g, _colorTextoClaro.b, 0.8f);
-        Colocar(_textoMercado.rectTransform, new Vector2(40f, -312f), new Vector2(700f, 36f));
+        Colocar(_textoMercado.rectTransform, new Vector2(40f, -288f), new Vector2(700f, 36f));
         Contorno(_textoMercado);
 
         _textoResultado = CrearTexto("Resultado", raiz, "", _tamanoTexto + 2, TextAnchor.MiddleCenter);
         _textoResultado.fontStyle = FontStyle.Normal;
-        Colocar(_textoResultado.rectTransform, new Vector2(40f, -362f), new Vector2(700f, 50f));
+        Colocar(_textoResultado.rectTransform, new Vector2(40f, -328f), new Vector2(700f, 50f));
         Contorno(_textoResultado);
     }
 
@@ -756,7 +855,7 @@ public class TiendaModo : MonoBehaviour
     {
         Vector2 tamano = new Vector2(340f, 80f);
         _botonAceptar = CrearBoton("BotonAceptar", raiz, "ACEPTAR", _colorAceptar, new Vector2(-360f, -450f), tamano, _mostrador.Aceptar, Arte("Boton_Verde"));
-        _botonPedir = CrearBoton("BotonPedir", raiz, "PEDIR MÁS", _colorPedir, new Vector2(0f, -450f), tamano, _mostrador.PedirMas, Arte("Boton_Ambar"));
+        _botonPedir = CrearBoton("BotonPedir", raiz, "PEDIR MÁS", _colorPedir, new Vector2(0f, -450f), tamano, ProponerPrecio, Arte("Boton_Ambar"));
         _botonRechazar = CrearBoton("BotonRechazar", raiz, "RECHAZAR", _colorRechazar, new Vector2(360f, -450f), tamano, _mostrador.Rechazar, Arte("Boton_Rojo"));
 
         CrearBoton("BotonVolver", raiz, "VOLVER A CONDUCIR", _colorBoton, new Vector2(735f, -450f), new Vector2(380f, 84f), Cerrar, Arte("Boton_Naranja"));
@@ -769,6 +868,20 @@ public class TiendaModo : MonoBehaviour
         _botonGasolina = CrearBoton("BotonGasolina", raiz, "", _colorAceptar, new Vector2(-745f, -450f), new Vector2(290f, 70f), ComprarGasolina, Arte("Boton_Verde"));
         _etiquetaGasolina = _botonGasolina.GetComponentInChildren<Text>();
         _etiquetaGasolina.fontSize = _tamanoTexto - 8;
+    }
+
+    // Encima de "PEDIR MÁS": dos flechas y el precio que vas a pedir
+    private void ConstruirSelector(Transform raiz)
+    {
+        Vector2 tamanoFlecha = new Vector2(70f, 56f);
+
+        _botonMenos = CrearBoton("FlechaIzquierda", raiz, "<", _colorBoton, new Vector2(-170f, -385f), tamanoFlecha, () => CambiarPrecio(-1), Arte("Boton_Naranja"));
+        _botonMas = CrearBoton("FlechaDerecha", raiz, ">", _colorBoton, new Vector2(170f, -385f), tamanoFlecha, () => CambiarPrecio(1), Arte("Boton_Naranja"));
+
+        _textoSelector = CrearTexto("Selector", raiz, "", _tamanoTexto, TextAnchor.MiddleCenter);
+        _textoSelector.color = _colorOferta;
+        Colocar(_textoSelector.rectTransform, new Vector2(0f, -385f), new Vector2(240f, 56f));
+        Contorno(_textoSelector);
     }
 
     private Button CrearBoton(string nombre, Transform padre, string texto, Color color, Vector2 posicion, Vector2 dimension, UnityEngine.Events.UnityAction accion, Sprite arte = null)
@@ -873,6 +986,9 @@ public class TiendaModo : MonoBehaviour
         texto.color = Color.white;
         texto.text = contenido;
         texto.raycastTarget = false;
+        // Anton es muy alta: si la línea no cabe en la altura de la caja, Unity esconde el texto entero.
+        // Con Overflow se dibuja siempre, aunque se salga un poco de la caja
+        texto.verticalOverflow = VerticalWrapMode.Overflow;
         return texto;
     }
 
