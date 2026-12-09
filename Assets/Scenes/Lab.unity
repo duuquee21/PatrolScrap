@@ -449,6 +449,72 @@ MonoBehaviour:
     _alinearConSuelo: 0.8
     _conColision: 0
     _densidadFueraDeGrupos: 0.15
+  - _nombre: Coche_Buggy
+    _prefab: {fileID: 3035965911609711077, guid: 44b6531a6461b6f41b1af790730158ea, type: 3}
+    _color: {r: 0.68, g: 0.55, b: 0.43, a: 1}
+    _peso: 0.01
+    _escalaMinima: 0.95
+    _escalaMaxima: 1.1
+    _radio: 2.2
+    _hundir: 0.04
+    _alinearConSuelo: 0.5
+    _conColision: 1
+    _densidadFueraDeGrupos: 0.03
+  - _nombre: Coche_Camion
+    _prefab: {fileID: 9191854233032146760, guid: 3d3df4f5bdb84af4f959bd54ee68f8f0, type: 3}
+    _color: {r: 0.68, g: 0.55, b: 0.43, a: 1}
+    _peso: 0.007
+    _escalaMinima: 0.95
+    _escalaMaxima: 1.1
+    _radio: 4.4
+    _hundir: 0.04
+    _alinearConSuelo: 0.5
+    _conColision: 1
+    _densidadFueraDeGrupos: 0.03
+  - _nombre: Coche_Chasis
+    _prefab: {fileID: 5049695232092963877, guid: 23892dc8249a48b499718a652c6324df, type: 3}
+    _color: {r: 0.68, g: 0.55, b: 0.43, a: 1}
+    _peso: 0.015
+    _escalaMinima: 0.95
+    _escalaMaxima: 1.1
+    _radio: 2.4
+    _hundir: 0.04
+    _alinearConSuelo: 0.5
+    _conColision: 1
+    _densidadFueraDeGrupos: 0.03
+  - _nombre: Coche_Furgoneta
+    _prefab: {fileID: 717640872679806008, guid: 83f946c7e9e02e8439033165c0048e51, type: 3}
+    _color: {r: 0.68, g: 0.55, b: 0.43, a: 1}
+    _peso: 0.012
+    _escalaMinima: 0.95
+    _escalaMaxima: 1.1
+    _radio: 3
+    _hundir: 0.04
+    _alinearConSuelo: 0.5
+    _conColision: 1
+    _densidadFueraDeGrupos: 0.03
+  - _nombre: Coche_Pickup
+    _prefab: {fileID: 9197682753478005542, guid: bf05fd2e21babeb479097a8b28c4446d, type: 3}
+    _color: {r: 0.68, g: 0.55, b: 0.43, a: 1}
+    _peso: 0.012
+    _escalaMinima: 0.95
+    _escalaMaxima: 1.1
+    _radio: 3
+    _hundir: 0.04
+    _alinearConSuelo: 0.5
+    _conColision: 1
+    _densidadFueraDeGrupos: 0.03
+  - _nombre: Coche_Sedan
+    _prefab: {fileID: 2562028324922341452, guid: fc6f60dbd1dbea44fa4d615fe9d4f701, type: 3}
+    _color: {r: 0.68, g: 0.55, b: 0.43, a: 1}
+    _peso: 0.014
+    _escalaMinima: 0.95
+    _escalaMaxima: 1.1
+    _radio: 2.6
+    _hundir: 0.04
+    _alinearConSuelo: 0.5
+    _conColision: 1
+    _densidadFueraDeGrupos: 0.03
 --- !u!4 &198711029
 Transform:
   m_ObjectHideFlags: 0
@@ -1429,6 +1495,7 @@ GameObject:
   - component: {fileID: 731530667}
   - component: {fileID: 731530669}
   - component: {fileID: 731530670}
+  - component: {fileID: 731530671}
   m_Layer: 0
   m_Name: Patrol
   m_TagString: Untagged
@@ -1720,6 +1787,37 @@ MonoBehaviour:
   _colorPolvoB: {r: 0.82, g: 0.66, b: 0.42, a: 0.6}
   _velocidadPolvoMax: 22
   _deslizamientoPolvoMax: 6
+--- !u!114 &731530671
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 731530658}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18fc215befa523244aca697f4dce9f1d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VibracionMando
+  _activa: 1
+  _intensidadGeneral: 1
+  _velocidadReferencia: 25
+  _velocidadMinimaRoce: 1.5
+  _roceGrave: 0
+  _roceAgudo: 0
+  _derrapeMinimo: 2
+  _derrapeMaximo: 10
+  _derrapeGrave: 0.25
+  _derrapeAgudo: 0.45
+  _turboGrave: 0.3
+  _turboAgudo: 0.1
+  _golpeMinimo: 3
+  _golpeMaximo: 15
+  _duracionGolpe: 0.3
+  _tiempoEntreGolpes: 0.08
+  _tiempoAireMinimo: 0.25
+  _caidaMinima: 4
+  _caidaMaxima: 14
 --- !u!1 &757956863
 GameObject:
   m_ObjectHideFlags: 0
@@ -2540,6 +2638,34 @@ PrefabInstance:
     - target: {fileID: 1388679599403820485, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
       propertyPath: m_Name
       value: Caja_Destruible (3)
+      objectReference: {fileID: 0}
+    - target: {fileID: 2361296404882036009, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+      propertyPath: _botin.Array.size
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2361296404882036009, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+      propertyPath: _botin.Array.data[2].Tipo
+      value: 
+      objectReference: {fileID: 11400000, guid: 43c5037f9731a3c4d9a45ebc5235ad66, type: 2}
+    - target: {fileID: 2361296404882036009, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+      propertyPath: _botin.Array.data[3].Tipo
+      value: 
+      objectReference: {fileID: 11400000, guid: 3dda69a24f563ea45be40d7e5b83b5fe, type: 2}
+    - target: {fileID: 2361296404882036009, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+      propertyPath: _botin.Array.data[4].Tipo
+      value: 
+      objectReference: {fileID: 11400000, guid: e3964222b15b8d9489c3808252e1c419, type: 2}
+    - target: {fileID: 2361296404882036009, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+      propertyPath: _botin.Array.data[2].Maximo
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 2361296404882036009, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+      propertyPath: _botin.Array.data[3].Maximo
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 2361296404882036009, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+      propertyPath: _botin.Array.data[4].Maximo
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3284465255034399187, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
       propertyPath: m_LocalScale.x

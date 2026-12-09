@@ -13,6 +13,7 @@ public class Destruible : MonoBehaviour
 {
     [Header("Rotura")]
     [SerializeField] private float _velocidadMinima = 8f;     // m/s de impacto para romperlo (8 m/s ≈ 29 km/h)
+    [SerializeField] private bool _mostrarDiagnostico;        // escribe en la consola la velocidad de cada golpe (para ajustar la velocidad mínima)
 
     [Header("Fragmentos (solo visual)")]
     [SerializeField] private GameObject _prefabFragmento;
@@ -42,6 +43,10 @@ public class Destruible : MonoBehaviour
         if (otro == null || !otro.TryGetComponent(out MotorCoche _)) return;
 
         float impacto = colision.relativeVelocity.magnitude;
+        if (_mostrarDiagnostico)
+        {
+            Debug.Log(name + ": golpe a " + impacto.ToString("F1") + " m/s (necesita " + _velocidadMinima.ToString("F1") + ") -> " + (impacto >= _velocidadMinima ? "SE ROMPE" : "aguanta"), this);
+        }
         if (impacto < _velocidadMinima) return;
 
         Romper(otro, impacto);

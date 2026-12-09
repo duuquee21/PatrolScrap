@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &370857871665512911
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5038651779319215714}
+  - component: {fileID: 4958684387208180161}
+  - component: {fileID: 3352779703720006132}
+  m_Layer: 0
+  m_Name: Modelo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5038651779319215714
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370857871665512911}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 100, y: 100, z: 100}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2809433736509821505}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &4958684387208180161
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370857871665512911}
+  m_Mesh: {fileID: 6947189044168640925, guid: 5887a5c2428ccdd40b8302a0e43bbeac, type: 3}
+--- !u!23 &3352779703720006132
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370857871665512911}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: f3168a8efe9904c42b57e27b8188d1ca, type: 2}
+  - {fileID: 2100000, guid: f5f0ca7291dada74492b7712eea51efe, type: 2}
+  - {fileID: 2100000, guid: 38775f1c402a66e43a620013d2d4c58d, type: 2}
+  - {fileID: 2100000, guid: 85e529f4740126d4b8764625bf61358d, type: 2}
+  - {fileID: 2100000, guid: 9b7df6e89b31b9541b21c61a92064af0, type: 2}
+  - {fileID: 2100000, guid: 6fd7e0177c75aa141b0b6e7950c0dea0, type: 2}
+  - {fileID: 2100000, guid: efe596aa68879064da05f7ef3f34f828, type: 2}
+  - {fileID: 2100000, guid: a9acf50947c68894697ac316b4082a86, type: 2}
+  - {fileID: 2100000, guid: 7e961c3ab9c602a49a046f6b4f06c70f, type: 2}
+  - {fileID: 2100000, guid: 03906bef13e5fd04bb62fc8fde5c6317, type: 2}
+  - {fileID: 2100000, guid: 9ada1649d1a9fb6459e26e8a31f21266, type: 2}
+  - {fileID: 2100000, guid: d98027e403f75a04b92cca8fbb2c69cd, type: 2}
+  - {fileID: 2100000, guid: f9158a1d54060b144bc64976c341ddd0, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &717640872679806008
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2809433736509821505}
+  - component: {fileID: 128103789358686931}
+  - component: {fileID: 1280094647761710207}
+  m_Layer: 0
+  m_Name: Coche_Furgoneta
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2809433736509821505
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 717640872679806008}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 5038651779319215714}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &128103789358686931
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 717640872679806008}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.2741199, y: 3.3136005, z: 5.7753115}
+  m_Center: {x: 0, y: 1.6567999, z: 0}
+--- !u!114 &1280094647761710207
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 717640872679806008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e00af199707baac418f55780ea46851c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Destruible
+  _velocidadMinima: 10
+  _mostrarDiagnostico: 1
+  _prefabFragmento: {fileID: 3441112056329009081, guid: fad72fac2ebab824fa772565cf07443d, type: 3}
+  _cantidadFragmentos: 22
+  _colorFragmentos: {r: 0.45, g: 0.25, b: 0.15, a: 1}
+  _vidaFragmentos: 4
+  _fuerzaFragmentos: 9
+  _prefabRecolectable: {fileID: 282775095568786725, guid: b19f6fa093ad2cc45947ad7a84a2664d, type: 3}
+  _botin:
+  - Tipo: {fileID: 11400000, guid: f6aa6dea644532f4ea6342dad9aa4cd2, type: 2}
+    Minimo: 5
+    Maximo: 8
+  - Tipo: {fileID: 11400000, guid: bb297fd5bc2f1344c9e131ac31eb93df, type: 2}
+    Minimo: 2
+    Maximo: 3
+  - Tipo: {fileID: 11400000, guid: 36c01467707c099498881b23d4fb561b, type: 2}
+    Minimo: 1
+    Maximo: 3
+  - Tipo: {fileID: 11400000, guid: 0d3fe83a928dc29469ad67b962fefeee, type: 2}
+    Minimo: 1
+    Maximo: 2
+  - Tipo: {fileID: 11400000, guid: 43c5037f9731a3c4d9a45ebc5235ad66, type: 2}
+    Minimo: 1
+    Maximo: 2

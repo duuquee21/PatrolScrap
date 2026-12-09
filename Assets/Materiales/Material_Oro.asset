@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d6afa36553bc3444830cf86f80add3c, type: 3}
+  m_Name: Material_Oro
+  m_EditorClassIdentifier: Assembly-CSharp::MaterialChatarra
+  _nombre: Oro
+  _color: {r: 0.95, g: 0.74, b: 0.25, a: 1}
+  _icono: {fileID: 0}
+  _valorBase: 120
+  _espacio: 1
+  _prefabPieza: {fileID: 919132149155446097, guid: ab6fe7bca14bfff47af73870501dd6b5, type: 3}
+  _tamanoPieza: 0.8

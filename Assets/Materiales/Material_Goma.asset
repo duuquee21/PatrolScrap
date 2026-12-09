@@ -17,3 +17,5 @@ MonoBehaviour:
   _icono: {fileID: 0}
   _valorBase: 5
   _espacio: 2
+  _prefabPieza: {fileID: 919132149155446097, guid: d25625d88aa401a4eaff4ac4f52baead, type: 3}
+  _tamanoPieza: 0.8
