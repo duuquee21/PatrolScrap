@@ -29,6 +29,9 @@ public class Destruible : MonoBehaviour
     private Collider _collider;
     private bool _roto;
 
+    // Avisa al romperse cualquiera, antes de desaparecer (lo usan los mapas del tesoro)
+    public static event System.Action<Destruible> AlRomperse;
+
     private void Awake()
     {
         _collider = GetComponentInChildren<Collider>();
@@ -66,6 +69,7 @@ public class Destruible : MonoBehaviour
 
         LanzarFragmentos(direccion, intensidad);
         SoltarBotin(direccion);
+        AlRomperse?.Invoke(this);
 
         Destroy(gameObject);
     }

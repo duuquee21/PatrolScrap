@@ -89,6 +89,9 @@ public class TerrenoArena : MonoBehaviour
             }
         }
 
+        // Saltos, cañones e hitos: si hay SitiosInteres en la escena, retoca las alturas antes de crear la malla
+        if (SitiosInteres.Instancia != null) SitiosInteres.Instancia.PrepararTerreno(alturas, n, _tamanoCelda, origen, _centroPlano, Altura);
+
         Vector3 Punto(int x, int z) => new Vector3(x * _tamanoCelda - mitad, alturas[z * (n + 1) + x], z * _tamanoCelda - mitad);
 
         // Normal "suave" de un punto de la rejilla: sale de la pendiente entre sus vecinos

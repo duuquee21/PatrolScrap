@@ -34,6 +34,7 @@ public class MotorCoche : MonoBehaviour
 
     public float DepositoTurbo01 => _depositoTurbo / _capacidadTurbo;   // para la UI más adelante
     public bool TurboActivo => _turboActivo;
+    public float FactorVelocidad { get; set; } = 1f;   // menos de 1 al remolcar: corre menos y empuja algo menos
 
     private void Awake()
     {
@@ -98,6 +99,8 @@ public class MotorCoche : MonoBehaviour
         // Valores efectivos según si el turbo está activo
         float velocidadTope = _turboActivo ? _velocidadMaximaTurbo : _velocidadMaxima;
         float potencia = _turboActivo ? _fuerzaMotor * _multiplicadorTurbo : _fuerzaMotor;
+        velocidadTope *= FactorVelocidad;
+        potencia *= Mathf.Lerp(1f, FactorVelocidad, 0.5f);
 
         foreach (DatosRueda rueda in _suspension.Ruedas)
         {

@@ -3,13 +3,14 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// Estilos de HUD de conducción. Se cambia en el Inspector o, jugando, con F3 / botón Select del mando.
+// Estilos de HUD de conducción. Se elige en el Inspector (Estilo Inicial) o, jugando, con F3 / botón Select del mando.
 public enum EstiloHud
 {
     Completo,   // velocímetro grande + paneles de gasolina y maletero con casillas
     Compacto,   // una sola franja baja y centrada con todo lo importante
     Minimo,     // sin paneles: velocidad abajo a la derecha, líneas finas de gasolina/turbo, maletero en texto
-    Discreto    // como Mínimo, pero gasolina, turbo y maletero solo aparecen cuando importan
+    Discreto,   // como Mínimo, pero gasolina, turbo y maletero solo aparecen cuando importan
+    Colina      // estilo "over the hill": letra redondeada en minúsculas, brújula arriba, inclinómetros y maletero, gasolina bajo la velocidad
 }
 
 // HUD de conducción de Patrol Scrap, todo creado por código. Sustituye a GasolinaUI e InventarioUI
@@ -17,10 +18,11 @@ public enum EstiloHud
 //
 // Arte propio (opcional): si existen estos sprites en Assets/Resources/UI_Conduccion/ se usan en lugar de los
 // dibujados por código: Panel, Casilla, BarraMarco, Velocimetro, Aguja, IconoGasolina, IconoTurbo, IconoMaletero.
+[DefaultExecutionOrder(100)]   // después de CamaraSprung: si no, los avisos junto al coche irían un fotograma por detrás
 public class HudConduccion : MonoBehaviour
 {
     [Header("Estilo")]
-    [SerializeField] private EstiloHud _estilo = EstiloHud.Compacto;
+    [SerializeField] private EstiloHud _estiloInicial = EstiloHud.Colina;
     [SerializeField] private bool _recordarElegido = true;      // guarda el estilo elegido con F3 para la próxima vez
     [SerializeField] private Key _teclaCambiar = Key.F3;
 
@@ -58,7 +60,33 @@ public class HudConduccion : MonoBehaviour
     [SerializeField] private float _velocidadPulso = 4f;
 
     private const string CarpetaSprites = "UI_Conduccion/";
-    private const string ClavePreferencia = "PatrolScrap.EstiloHud";
+    private const string ClavePreferencia = "PatrolScrap.EstiloHud.v2";
+
+    // Orden al pulsar F3
+    private static readonly EstiloHud[] Ciclo =
+    {
+        EstiloHud.Colina, EstiloHud.Discreto, EstiloHud.Minimo, EstiloHud.Compacto, EstiloHud.Completo
+    };
+
+    [Header("Estilo Colina")]
+    [SerializeField] private Color _colorClaro = new Color(0.98f, 0.96f, 0.92f);
+    [SerializeField] private Color _colorSombra = new Color(0f, 0f, 0f, 0.35f);
+    [SerializeField] private float _anguloAviso = 20f;      // a partir de aquí el inclinómetro se pone ámbar
+    [SerializeField] private float _anguloPeligro = 32f;    // y aquí rojo: el coche está a punto de volcar
+    [SerializeField] private bool _estilizarDinero = true;  // el dinero de arriba también pasa a este estilo
+
+    [Header("Brújula (estilo Colina)")]
+    [SerializeField] private float _anchoBrujula = 560f;
+    [SerializeField, Range(60f, 360f)] private float _gradosBrujula = 180f;   // arco que se ve de lado a lado
+
+    [Header("Avisos de material (+metal junto al coche)")]
+    [SerializeField] private float _duracionAviso = 1.5f;       // s que se ve antes de desvanecerse
+    [SerializeField] private float _separacionAviso = 2.4f;     // m a la derecha del centro del coche
+    [SerializeField] private int _tamanoAviso = 30;
+
+    private const int MaximoAvisos = 4;
+    private const float EntradaAviso = 0.12f;   // s
+    private const float SalidaAviso = 0.35f;    // s
 
     private const float AnchoMaletero = 440f;
     private const float AltoCabecera = 84f;
@@ -73,8 +101,22 @@ public class HudConduccion : MonoBehaviour
         public float Pulso;
     }
 
+    private class AvisoMaterial
+    {
+        public MaterialChatarra Tipo;
+        public Text Texto;
+        public int Cantidad;
+        public float Nacido;
+        public float Hasta;
+        public float Pulso;
+        public float Y;
+    }
+
+    private EstiloHud _estilo;
+
     // Recursos
     private Font _fuente;
+    private Font _fuenteFina, _fuenteGruesa;   // Nunito, para el estilo Colina
     private Sprite _spPanel, _spCasilla, _spBarraMarco, _spDial, _spAguja, _spIconoGas, _spIconoTurbo, _spIconoMaletero;
 
     // Lienzo actual
@@ -91,6 +133,7 @@ public class HudConduccion : MonoBehaviour
 
     // Gasolina y turbo
     private Image _rellenoGas;
+    private Image _iconoGas;       // solo si el icono es el dibujado por código: se tiñe como la línea
     private Text _textoGasPorcentaje;
     private Image _rellenoTurbo;
     private string _prefijoGas = "";
@@ -104,16 +147,71 @@ public class HudConduccion : MonoBehaviour
     private string _prefijoCarga = "";
     private readonly Dictionary<MaterialChatarra, Casilla> _casillas = new Dictionary<MaterialChatarra, Casilla>();
 
+    // Avisos de material junto al coche
+    private Camera _camara;
+    private RectTransform _contenedorAvisos;
+    private readonly List<AvisoMaterial> _avisos = new List<AvisoMaterial>();
+    private readonly Dictionary<MaterialChatarra, int> _cantidadesVistas = new Dictionary<MaterialChatarra, int>();
+    private bool _inventarioVisto;   // la primera lectura del maletero no genera avisos
+
     // Estilo Discreto
     private CanvasGroup _grupoVelocidad, _grupoGas, _grupoTurbo, _grupoCarga;
     private float _mostrarGasHasta, _mostrarCargaHasta;
+
+    // Estilo Colina: brújula
+    private class MarcaBrujula
+    {
+        public Graphic Grafico;   // letra (n, ne, e...) o rayita
+        public float Angulo;      // grados desde el norte
+        public float Alfa;        // opacidad en el centro de la cinta
+    }
+
+    private readonly List<MarcaBrujula> _marcasBrujula = new List<MarcaBrujula>();
+
+    // Iconos de los sitios de interés (MarcasMapa) sobre la brújula
+    private const float AnguloApuntado = 5f;   // grados: con un sitio así de centrado, debajo sale su distancia
+    private const float AlturaIconos = -64f;
+    private RectTransform _cintaBrujula;
+    private readonly Dictionary<MarcaMapa, Image> _iconosBrujula = new Dictionary<MarcaMapa, Image>();
+
+    // Avisos del mundo ("salto de 23 m"), encargos en curso y foto del mapa del tesoro
+    private const float DuracionNota = 3.2f;
+    private Text _textoNota;
+    private float _notaHasta, _notaNacida;
+    private string _nota = "";
+    private Color _colorNota = Color.white;
+    private Text _textoEncargos;
+    private readonly List<KeyValuePair<string, string>> _encargos = new List<KeyValuePair<string, string>>();
+    private RectTransform _marcoFoto;
+    private Texture2D _foto;
+    private string _pieFoto;
+    private float _fotoNacida;
+    private float _rumbo;
+    private int _rumboMostrado = -1;
+
+    // Estilo Colina: inclinómetros
+    private RectTransform _figuraCabeceo, _figuraAlabeo;
+    private readonly List<Image> _piezasCabeceo = new List<Image>();
+    private readonly List<Image> _piezasAlabeo = new List<Image>();
+
+    // Estilo Colina: caja del maletero, que se llena y se cierra al completarse
+    private const float AnguloTapa = 22f;
+    private RectTransform _figuraMaletero, _tapaMaletero, _nivelMaletero;
+    private readonly List<Image> _piezasMaletero = new List<Image>();
+    private Text _textoMaletero;
+    private float _nivelMostrado, _pulsoMaletero;
+    private int _espacioAnterior;
+    private Text _textoCabeceo, _textoAlabeo, _textoGradosRumbo;
+    private float _cabeceo, _alabeo;
+    private bool _minusculas;
 
     // ---------------------------------------------------------------- ciclo de vida
 
     private void Awake()
     {
+        _estilo = _estiloInicial;
         if (_recordarElegido && PlayerPrefs.HasKey(ClavePreferencia))
-            _estilo = (EstiloHud)Mathf.Clamp(PlayerPrefs.GetInt(ClavePreferencia), 0, 3);
+            _estilo = (EstiloHud)Mathf.Clamp(PlayerPrefs.GetInt(ClavePreferencia), 0, Ciclo.Length - 1);
 
         BuscarReferencias();
         CargarRecursos();
@@ -132,6 +230,7 @@ public class HudConduccion : MonoBehaviour
 
     private void Start()
     {
+        EstilizarDinero();
         RefrescarMaletero();
         _mostrarGasHasta = Time.unscaledTime + _segundosVisible;
         _mostrarCargaHasta = Time.unscaledTime + _segundosVisible;
@@ -142,10 +241,20 @@ public class HudConduccion : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         LeerCambioEstilo();
         ActualizarVelocimetro(dt);
+        ActualizarInclinacion(dt);
+        ActualizarBrujula(dt);
+        ActualizarCajaMaletero(dt);
         ActualizarGasolina();
         AnimarPulsos(dt);
         ActualizarVisibilidad(dt);
         ActualizarAviso();
+        ActualizarNota();
+        ActualizarFoto();
+    }
+
+    private void LateUpdate()
+    {
+        ActualizarAvisosMaterial(Time.unscaledDeltaTime);
     }
 
     private void BuscarReferencias()
@@ -160,6 +269,11 @@ public class HudConduccion : MonoBehaviour
     {
         _fuente = Resources.Load<Font>("UI_Tienda/Fuentes/Anton-Regular");
         if (_fuente == null) _fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        _fuenteFina = Resources.Load<Font>(CarpetaSprites + "Fuentes/Nunito-SemiBold");
+        _fuenteGruesa = Resources.Load<Font>(CarpetaSprites + "Fuentes/Nunito-ExtraBold");
+        if (_fuenteFina == null) _fuenteFina = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (_fuenteGruesa == null) _fuenteGruesa = _fuenteFina;
 
         _spPanel = Resources.Load<Sprite>(CarpetaSprites + "Panel");
         _spCasilla = Resources.Load<Sprite>(CarpetaSprites + "Casilla");
@@ -183,7 +297,11 @@ public class HudConduccion : MonoBehaviour
         Gamepad mando = Gamepad.current;
         if (mando != null && mando.selectButton.wasPressedThisFrame) pulsado = true;
 
-        if (pulsado) PonerEstilo((EstiloHud)(((int)_estilo + 1) % 4), true);
+        if (pulsado)
+        {
+            int i = System.Array.IndexOf(Ciclo, _estilo);
+            PonerEstilo(Ciclo[(i + 1) % Ciclo.Length], true);
+        }
     }
 
     public void PonerEstilo(EstiloHud estilo, bool avisar)
@@ -196,13 +314,14 @@ public class HudConduccion : MonoBehaviour
         }
 
         Construir();
+        EstilizarDinero();
         RefrescarMaletero();
         _mostrarGasHasta = Time.unscaledTime + _segundosVisible;
         _mostrarCargaHasta = Time.unscaledTime + _segundosVisible;
 
         if (avisar && _textoAviso != null)
         {
-            _textoAviso.text = "HUD: " + _estilo.ToString().ToUpper() + "     [" + _teclaCambiar + "] PARA CAMBIAR";
+            _textoAviso.text = Txt("HUD: " + _estilo.ToString().ToUpper() + "     [" + _teclaCambiar + "] PARA CAMBIAR");
             _avisoHasta = Time.unscaledTime + 2.2f;
         }
     }
@@ -258,22 +377,30 @@ public class HudConduccion : MonoBehaviour
                 ? Color.Lerp(_colorAmbar, _colorVerde, (nivel - 0.5f) / 0.5f)
                 : Color.Lerp(_colorRojo, _colorAmbar, nivel / 0.5f);
 
+            bool colina = _estilo == EstiloHud.Colina;
             bool reserva = _gasolina.EnReserva && _gasolina.TieneGasolina;
+
+            // Colina: blanco como el resto del HUD, ámbar al bajar de la mitad y rojo en reserva
+            if (colina)
+                color = _gasolina.EnReserva ? _colorRojo : Color.Lerp(_colorAmbar, _colorClaro, Mathf.InverseLerp(0.2f, 0.5f, nivel));
+
             if (reserva) color = Color.Lerp(color, Color.white, Mathf.PingPong(Time.unscaledTime * 4f, 1f) * 0.5f);
             _rellenoGas.color = color;
+            if (_iconoGas != null) _iconoGas.color = color;
 
             if (_textoGasPorcentaje != null)
             {
                 if (_gasolina.TieneGasolina)
                 {
-                    _textoGasPorcentaje.text = _prefijoGas + Mathf.CeilToInt(nivel * 100f) + "%";
+                    // En Colina basta con la línea; la cifra solo sale en reserva
+                    _textoGasPorcentaje.text = colina && !reserva ? "" : _prefijoGas + Mathf.CeilToInt(nivel * 100f) + "%";
                     _textoGasPorcentaje.color = reserva
                         ? Color.Lerp(_colorCrema, _colorRojo, Mathf.PingPong(Time.unscaledTime * 4f, 1f))
                         : _colorCrema;
                 }
                 else
                 {
-                    _textoGasPorcentaje.text = "SIN GAS";
+                    _textoGasPorcentaje.text = Txt("SIN GAS");
                     _textoGasPorcentaje.color = _colorRojo;
                 }
             }
@@ -290,18 +417,19 @@ public class HudConduccion : MonoBehaviour
         }
     }
 
-    // Solo el estilo Discreto oculta cosas: gasolina baja o cambio reciente, maletero lleno o cambio reciente, turbo en uso o recargando
+    // Discreto y Colina ocultan el turbo, salvo en uso o recargando.
+    // El maletero y la gasolina solo se ocultan en Discreto (salvo lleno, baja o cambio reciente); en Colina se ven siempre.
     private void ActualizarVisibilidad(float dt)
     {
-        bool auto = _estilo == EstiloHud.Discreto;
+        bool auto = _estilo == EstiloHud.Discreto || _estilo == EstiloHud.Colina;
         float ahora = Time.unscaledTime;
 
         bool gasBaja = _gasolina != null && (!_gasolina.TieneGasolina || _gasolina.Nivel01 <= _umbralGasolina);
         bool lleno = _inventario != null && _inventario.Capacidad > 0 && _inventario.EspacioUsado >= _inventario.Capacidad;
         bool turboVisible = _motor != null && (_motor.TurboActivo || _motor.DepositoTurbo01 < 0.99f);
 
-        Desvanecer(_grupoVelocidad, auto ? 0.85f : 1f, dt);
-        Desvanecer(_grupoGas, !auto || gasBaja || ahora < _mostrarGasHasta ? 1f : 0f, dt);
+        Desvanecer(_grupoVelocidad, _estilo == EstiloHud.Discreto ? 0.85f : 1f, dt);
+        Desvanecer(_grupoGas, _estilo != EstiloHud.Discreto || gasBaja || ahora < _mostrarGasHasta ? 1f : 0f, dt);
         Desvanecer(_grupoCarga, !auto || lleno || ahora < _mostrarCargaHasta ? 1f : 0f, dt);
         Desvanecer(_grupoTurbo, !auto || turboVisible ? 1f : 0f, dt);
     }
@@ -335,9 +463,18 @@ public class HudConduccion : MonoBehaviour
     {
         if (_inventario == null) return;
 
+        AvisarRecogidas();
+
         float fraccion = _inventario.Capacidad > 0 ? (float)_inventario.EspacioUsado / _inventario.Capacidad : 0f;
         bool lleno = fraccion >= 1f;
         _mostrarCargaHasta = Time.unscaledTime + _segundosVisible;
+
+        if (_textoMaletero != null)
+        {
+            _textoMaletero.text = _inventario.EspacioUsado + "/" + _inventario.Capacidad;
+            if (_inventario.EspacioUsado > _espacioAnterior) _pulsoMaletero = 1f;
+        }
+        _espacioAnterior = _inventario.EspacioUsado;
 
         if (_rellenoCarga != null)
         {
@@ -348,7 +485,7 @@ public class HudConduccion : MonoBehaviour
         if (_textoCarga != null)
         {
             _textoCarga.text = _prefijoCarga + _inventario.EspacioUsado + " / " + _inventario.Capacidad
-                               + (lleno && _estilo != EstiloHud.Compacto ? "  LLENO" : "");
+                               + (lleno && _estilo != EstiloHud.Compacto ? Txt("  LLENO") : "");
             _textoCarga.color = lleno ? _colorRojo : _colorCrema;
         }
 
@@ -381,6 +518,111 @@ public class HudConduccion : MonoBehaviour
         }
     }
 
+    // ---------------------------------------------------------------- avisos de material
+
+    // Compara el maletero con la última vez: solo avisa de lo que ha subido (descargar o perder piezas no avisa)
+    private void AvisarRecogidas()
+    {
+        foreach (KeyValuePair<MaterialChatarra, int> par in _inventario.Contenido)
+        {
+            _cantidadesVistas.TryGetValue(par.Key, out int antes);
+            _cantidadesVistas[par.Key] = par.Value;
+            if (_inventarioVisto && par.Value > antes) MostrarAvisoMaterial(par.Key, par.Value - antes);
+        }
+        _inventarioVisto = true;
+    }
+
+    private void MostrarAvisoMaterial(MaterialChatarra tipo, int cantidad)
+    {
+        if (_contenedorAvisos == null) return;
+        float ahora = Time.unscaledTime;
+
+        // Si ese material ya está en pantalla, se suma en la misma línea
+        AvisoMaterial aviso = _avisos.Find(a => a.Tipo == tipo);
+        if (aviso != null)
+        {
+            aviso.Pulso = 1f;
+        }
+        else
+        {
+            if (_avisos.Count >= MaximoAvisos) QuitarAviso(0);
+
+            Text texto = _minusculas
+                ? CrearTextoSuave("Aviso_" + tipo.Nombre, _contenedorAvisos, _tamanoAviso, TextAnchor.MiddleLeft, _colorClaro, _fuenteGruesa)
+                : CrearTexto("Aviso_" + tipo.Nombre, _contenedorAvisos, _tamanoAviso, TextAnchor.MiddleLeft, _colorCrema);
+            Fijar(texto.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(240f, _tamanoAviso * 1.25f));
+
+            aviso = new AvisoMaterial { Tipo = tipo, Texto = texto, Nacido = ahora };
+            _avisos.Add(aviso);
+            aviso.Y = AlturaAviso(_avisos.Count - 1);
+        }
+
+        aviso.Cantidad += cantidad;
+        aviso.Hasta = ahora + _duracionAviso + SalidaAviso;
+        aviso.Texto.text = Txt("+" + tipo.Nombre.ToUpper()) + (aviso.Cantidad > 1 ? " x" + aviso.Cantidad : "");
+    }
+
+    // Lista centrada en vertical a la altura del coche, con lo más nuevo abajo
+    private float AlturaAviso(int indice)
+    {
+        return ((_avisos.Count - 1) * 0.5f - indice) * _tamanoAviso * 1.25f;
+    }
+
+    private void QuitarAviso(int indice)
+    {
+        Destroy(_avisos[indice].Texto.gameObject);
+        _avisos.RemoveAt(indice);
+    }
+
+    private void ActualizarAvisosMaterial(float dt)
+    {
+        if (_contenedorAvisos == null || _avisos.Count == 0) return;
+        float ahora = Time.unscaledTime;
+
+        for (int i = _avisos.Count - 1; i >= 0; i--)
+        {
+            if (ahora >= _avisos[i].Hasta) QuitarAviso(i);
+        }
+
+        bool visible = ColocarJuntoAlCoche();
+        float k = 1f - Mathf.Exp(-14f * dt);
+
+        for (int i = 0; i < _avisos.Count; i++)
+        {
+            AvisoMaterial aviso = _avisos[i];
+            float entrada = Mathf.Clamp01((ahora - aviso.Nacido) / EntradaAviso);
+            float salida = Mathf.Clamp01((aviso.Hasta - ahora) / SalidaAviso);
+
+            aviso.Y = Mathf.Lerp(aviso.Y, AlturaAviso(i), k);
+            aviso.Pulso = Mathf.MoveTowards(aviso.Pulso, 0f, 5f * dt);
+
+            RectTransform r = aviso.Texto.rectTransform;
+            r.anchoredPosition = new Vector2(-14f * (1f - entrada), aviso.Y);
+            r.localScale = Vector3.one * (1f + 0.15f * aviso.Pulso);
+
+            Color c = aviso.Texto.color;
+            c.a = visible ? Mathf.Min(entrada, salida) : 0f;
+            aviso.Texto.color = c;
+        }
+    }
+
+    // Lleva el contenedor al lado derecho del coche. Devuelve false si el coche no está delante de la cámara
+    private bool ColocarJuntoAlCoche()
+    {
+        if (_camara == null) _camara = Camera.main;
+        Transform coche = _cuerpo != null ? _cuerpo.transform : (_motor != null ? _motor.transform : null);
+        if (_camara == null || coche == null) return false;
+
+        Vector3 pantalla = _camara.WorldToScreenPoint(coche.position + _camara.transform.right * _separacionAviso);
+        if (pantalla.z <= 0f) return false;
+
+        RectTransform lienzo = (RectTransform)_lienzo.transform;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(lienzo, pantalla, null, out Vector2 local)) return false;
+
+        _contenedorAvisos.anchoredPosition = local;
+        return true;
+    }
+
     // ---------------------------------------------------------------- construcción
 
     private void Construir()
@@ -393,12 +635,25 @@ public class HudConduccion : MonoBehaviour
 
         // Todo lo del lienzo anterior queda huérfano
         _casillas.Clear();
+        _avisos.Clear();
+        _contenedorAvisos = null;
         _arco = null; _aguja = null; _textoVelocidad = null; _textoTurbo = null;
-        _rellenoGas = null; _textoGasPorcentaje = null; _rellenoTurbo = null;
+        _rellenoGas = null; _iconoGas = null; _textoGasPorcentaje = null; _rellenoTurbo = null;
         _panelMaletero = null; _contenedorCasillas = null; _rellenoCarga = null; _textoCarga = null;
         _grupoVelocidad = null; _grupoGas = null; _grupoTurbo = null; _grupoCarga = null;
         _prefijoGas = ""; _prefijoCarga = "";
         _decilGasolina = -1;
+        _figuraCabeceo = null; _figuraAlabeo = null;
+        _piezasCabeceo.Clear(); _piezasAlabeo.Clear();
+        _figuraMaletero = null; _tapaMaletero = null; _nivelMaletero = null; _textoMaletero = null;
+        _piezasMaletero.Clear();
+        _textoCabeceo = null; _textoAlabeo = null; _textoGradosRumbo = null;
+        _marcasBrujula.Clear();
+        _iconosBrujula.Clear();
+        _cintaBrujula = null;
+        _textoNota = null; _textoEncargos = null; _marcoFoto = null;
+        _rumboMostrado = -1;
+        _minusculas = _estilo == EstiloHud.Colina;
 
         _lienzo = new GameObject("CanvasHud", typeof(Canvas), typeof(CanvasScaler));
         _lienzo.transform.SetParent(transform, false);
@@ -411,6 +666,10 @@ public class HudConduccion : MonoBehaviour
         escalador.referenceResolution = new Vector2(1920f, 1080f);
         escalador.matchWidthOrHeight = 0.5f;
 
+        // Avisos de material: lo primero, para que queden por debajo del resto del HUD
+        _contenedorAvisos = CrearRect("AvisosMaterial", _lienzo.transform);
+        Fijar(_contenedorAvisos, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+
         switch (_estilo)
         {
             case EstiloHud.Completo:
@@ -421,17 +680,549 @@ public class HudConduccion : MonoBehaviour
             case EstiloHud.Compacto:
                 ConstruirCompacto(_lienzo.transform);
                 break;
+            case EstiloHud.Colina:
+                ConstruirColina(_lienzo.transform);
+                break;
             default:
                 ConstruirMinimo(_lienzo.transform);
                 break;
         }
 
+        ConstruirNotas(_lienzo.transform);
+
         // Aviso al cambiar de estilo (arriba al centro)
-        _textoAviso = CrearTexto("Aviso", _lienzo.transform, 26, TextAnchor.MiddleCenter, _colorAmbar);
-        Fijar(_textoAviso.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 40f));
+        _textoAviso = _minusculas
+            ? CrearTextoSuave("Aviso", _lienzo.transform, 24, TextAnchor.MiddleCenter, _colorClaro, _fuenteFina)
+            : CrearTexto("Aviso", _lienzo.transform, 26, TextAnchor.MiddleCenter, _colorAmbar);
+        Fijar(_textoAviso.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, _estilo == EstiloHud.Colina ? -190f : -90f), new Vector2(900f, 40f));   // en Colina, bajo la brújula
         Color transparente = _textoAviso.color;
         transparente.a = 0f;
         _textoAviso.color = transparente;
+    }
+
+    // ----- Colina: inspirado en "over the hill". Sin paneles, minúsculas, letra redondeada y sombra suave.
+    //   arriba centro:   brújula de cinta con los grados del rumbo
+    //   abajo izquierda: inclinómetros (coche de lado y por detrás) y maletero (caja que se llena)
+    //   abajo derecha:   velocidad y, debajo, gasolina (icono y línea, siempre) y turbo (solo en uso o recargando)
+
+    private void ConstruirColina(Transform padre)
+    {
+        Vector2 abajoDer = new Vector2(1f, 0f);
+        float mx = _margen.x + 12f;
+        float my = _margen.y + 4f;
+
+        ConstruirBrujula(padre);
+
+        // Inclinómetros y maletero
+        RectTransform instrumentos = CrearContenedor("Instrumentos", padre);
+        _figuraCabeceo = CrearInclinometro("Cabeceo", instrumentos, new Vector2(mx, my), true, _piezasCabeceo, out _textoCabeceo);
+        _figuraAlabeo = CrearInclinometro("Alabeo", instrumentos, new Vector2(mx + 104f, my), false, _piezasAlabeo, out _textoAlabeo);
+        CrearCajaMaletero(instrumentos, new Vector2(mx + 208f, my));
+
+        // Velocidad
+        RectTransform contVel = CrearContenedor("Velocidad", padre);
+        _grupoVelocidad = contVel.gameObject.AddComponent<CanvasGroup>();
+
+        _textoVelocidad = CrearTextoSuave("Velocidad", contVel, 64, TextAnchor.LowerRight, _colorClaro, _fuenteGruesa);
+        _textoVelocidad.text = "0";
+        Fijar(_textoVelocidad.rectTransform, abajoDer, abajoDer, new Vector2(-mx - 66f, my + 18f), new Vector2(240f, 80f));
+
+        Text unidad = CrearTextoSuave("Unidad", contVel, 22, TextAnchor.LowerLeft, Atenuado(_colorClaro, 0.75f), _fuenteFina);
+        unidad.text = _unidad.ToLower();
+        Fijar(unidad.rectTransform, abajoDer, abajoDer, new Vector2(-mx, my + 28f), new Vector2(62f, 30f));
+
+        // Gasolina: línea bajo la velocidad, con el surtidor apoyado en su extremo izquierdo
+        const float anchoLinea = 280f;
+        RectTransform contGas = CrearContenedor("Gasolina", padre);
+        _grupoGas = contGas.gameObject.AddComponent<CanvasGroup>();
+        _rellenoGas = CrearLineaCorta("LineaGas", contGas, new Vector2(-mx, my + 6f), new Vector2(anchoLinea, 5f));
+
+        Image surtidor = CrearImagen("IconoGas", contGas, _spIconoGas != null ? Color.white : _colorClaro);
+        surtidor.sprite = _spIconoGas != null ? _spIconoGas : HudSprites.Surtidor;
+        surtidor.preserveAspect = true;
+        Fijar(surtidor.rectTransform, abajoDer, Vector2.zero, new Vector2(-mx - anchoLinea, my + 17f), new Vector2(28f, 28f));
+        Shadow sombraSurtidor = surtidor.gameObject.AddComponent<Shadow>();
+        sombraSurtidor.effectColor = _colorSombra;
+        sombraSurtidor.effectDistance = new Vector2(1.5f, -2f);
+        if (_spIconoGas == null) _iconoGas = surtidor;
+
+        // Cifra junto al icono: solo en reserva o sin gasolina
+        _textoGasPorcentaje = CrearTextoSuave("PorcentajeGas", contGas, 18, TextAnchor.MiddleLeft, _colorClaro, _fuenteFina);
+        Fijar(_textoGasPorcentaje.rectTransform, abajoDer, Vector2.zero, new Vector2(-mx - anchoLinea + 34f, my + 18f), new Vector2(70f, 24f));
+
+        // Turbo: otra línea, más fina, justo debajo
+        RectTransform contTurbo = CrearContenedor("Turbo", padre);
+        _grupoTurbo = contTurbo.gameObject.AddComponent<CanvasGroup>();
+        if (_motor != null)
+        {
+            _rellenoTurbo = CrearLineaCorta("LineaTurbo", contTurbo, new Vector2(-mx, my - 2f), new Vector2(anchoLinea, 3f));
+            _rellenoTurbo.color = _colorTurbo;
+        }
+
+        _grupoGas.alpha = 0f;
+        _grupoTurbo.alpha = 0f;
+    }
+
+    // Caja abierta con su tapa, del mismo tamaño y formato que los inclinómetros. Debajo, lo que llevas y lo que cabe
+    private void CrearCajaMaletero(Transform padre, Vector2 posicion)
+    {
+        Vector2 abajoCentro = new Vector2(0.5f, 0f);
+        Vector2 centro = new Vector2(0.5f, 0.5f);
+
+        RectTransform caja = CrearRect("Maletero", padre);
+        Fijar(caja, Vector2.zero, Vector2.zero, posicion, new Vector2(92f, 92f));
+
+        _figuraMaletero = CrearRect("Figura", caja);
+        Fijar(_figuraMaletero, abajoCentro, centro, new Vector2(0f, 56f), new Vector2(64f, 44f));
+
+        // Fondo y paredes
+        Pieza(_figuraMaletero, _piezasMaletero, new Vector2(0f, -13f), new Vector2(46f, 4f), null);
+        Pieza(_figuraMaletero, _piezasMaletero, new Vector2(-21f, -1f), new Vector2(4f, 20f), null);
+        Pieza(_figuraMaletero, _piezasMaletero, new Vector2(21f, -1f), new Vector2(4f, 20f), null);
+
+        // Tapa: gira sobre la esquina de arriba a la izquierda
+        Pieza(_figuraMaletero, _piezasMaletero, Vector2.zero, new Vector2(46f, 4f), null);
+        _tapaMaletero = _piezasMaletero[_piezasMaletero.Count - 1].rectTransform;
+        _tapaMaletero.pivot = new Vector2(0f, 0.5f);
+        _tapaMaletero.anchoredPosition = new Vector2(-23f, 13f);
+
+        // Carga: sube desde el fondo moviendo su anchorMax.y
+        RectTransform hueco = CrearRect("Hueco", _figuraMaletero);
+        Fijar(hueco, centro, centro, new Vector2(0f, -0.5f), new Vector2(34f, 17f));
+        Image nivel = CrearImagen("Nivel", hueco, _colorClaro);
+        _nivelMaletero = nivel.rectTransform;
+        Estirar(_nivelMaletero);
+        _piezasMaletero.Add(nivel);
+
+        _textoMaletero = CrearTextoSuave("Capacidad", caja, 20, TextAnchor.LowerCenter, Atenuado(_colorClaro, 0.75f), _fuenteFina);
+        Fijar(_textoMaletero.rectTransform, abajoCentro, abajoCentro, Vector2.zero, new Vector2(92f, 26f));
+    }
+
+    private void ActualizarCajaMaletero(float dt)
+    {
+        if (_figuraMaletero == null || _inventario == null) return;
+
+        float fraccion = _inventario.Capacidad > 0 ? Mathf.Clamp01((float)_inventario.EspacioUsado / _inventario.Capacidad) : 0f;
+        bool lleno = fraccion >= 1f;
+        float k = 1f - Mathf.Exp(-10f * dt);
+
+        _nivelMostrado = Mathf.Lerp(_nivelMostrado, fraccion, k);
+        _nivelMaletero.anchorMax = new Vector2(1f, _nivelMostrado);
+        _tapaMaletero.localRotation = Quaternion.Slerp(_tapaMaletero.localRotation, Quaternion.Euler(0f, 0f, lleno ? 0f : AnguloTapa), k);
+
+        _pulsoMaletero = Mathf.MoveTowards(_pulsoMaletero, 0f, _velocidadPulso * dt);
+        _figuraMaletero.localScale = Vector3.one * (1f + 0.18f * _pulsoMaletero);
+
+        // Mismos avisos que los inclinómetros: ámbar cuando queda poco sitio, rojo si no cabe nada más
+        Color color = _colorClaro;
+        if (lleno) color = Color.Lerp(_colorRojo, _colorClaro, Mathf.PingPong(Time.unscaledTime * 3f, 0.5f));
+        else if (fraccion >= 0.8f) color = _colorAmbar;
+
+        foreach (Image pieza in _piezasMaletero) pieza.color = color;
+        _textoMaletero.color = fraccion >= 0.8f ? color : Atenuado(_colorClaro, 0.75f);
+    }
+
+    // Silueta del coche (de lado o por detrás) que gira con la inclinación, dos marcas de nivel fijas y los grados debajo
+    private RectTransform CrearInclinometro(string nombre, Transform padre, Vector2 posicion, bool lateral,
+                                            List<Image> piezas, out Text grados)
+    {
+        Vector2 abajoCentro = new Vector2(0.5f, 0f);
+        Vector2 centro = new Vector2(0.5f, 0.5f);
+        Color marca = Atenuado(_colorClaro, 0.45f);
+
+        RectTransform caja = CrearRect(nombre, padre);
+        Fijar(caja, Vector2.zero, Vector2.zero, posicion, new Vector2(92f, 92f));
+
+        Image izquierda = CrearImagen("NivelIzq", caja, marca);
+        Fijar(izquierda.rectTransform, abajoCentro, centro, new Vector2(-40f, 56f), new Vector2(12f, 2f));
+        Image derecha = CrearImagen("NivelDer", caja, marca);
+        Fijar(derecha.rectTransform, abajoCentro, centro, new Vector2(40f, 56f), new Vector2(12f, 2f));
+
+        RectTransform figura = CrearRect("Figura", caja);
+        Fijar(figura, abajoCentro, centro, new Vector2(0f, 56f), new Vector2(64f, 44f));
+
+        if (lateral)
+        {
+            // Morro hacia la derecha: carrocería, cabina atrasada, dos ruedas
+            Pieza(figura, piezas, new Vector2(0f, 2f), new Vector2(54f, 13f), null);
+            Pieza(figura, piezas, new Vector2(-7f, 14f), new Vector2(24f, 12f), null);
+            Pieza(figura, piezas, new Vector2(-17f, -8f), new Vector2(14f, 14f), HudSprites.Disco);
+            Pieza(figura, piezas, new Vector2(17f, -8f), new Vector2(14f, 14f), HudSprites.Disco);
+        }
+        else
+        {
+            // Visto por detrás: carrocería, cabina y dos ruedas a los lados
+            Pieza(figura, piezas, new Vector2(0f, 2f), new Vector2(40f, 14f), null);
+            Pieza(figura, piezas, new Vector2(0f, 15f), new Vector2(28f, 12f), null);
+            Pieza(figura, piezas, new Vector2(-17f, -8f), new Vector2(9f, 14f), null);
+            Pieza(figura, piezas, new Vector2(17f, -8f), new Vector2(9f, 14f), null);
+        }
+
+        grados = CrearTextoSuave("Grados", caja, 20, TextAnchor.LowerCenter, Atenuado(_colorClaro, 0.75f), _fuenteFina);
+        Fijar(grados.rectTransform, abajoCentro, abajoCentro, Vector2.zero, new Vector2(92f, 26f));
+        grados.text = "0°";
+        return figura;
+    }
+
+    private void Pieza(RectTransform figura, List<Image> piezas, Vector2 posicion, Vector2 tamano, Sprite sprite)
+    {
+        Image pieza = CrearImagen("Pieza", figura, _colorClaro);
+        if (sprite != null) pieza.sprite = sprite;
+        Vector2 centro = new Vector2(0.5f, 0.5f);
+        Fijar(pieza.rectTransform, centro, centro, posicion, tamano);
+
+        Shadow sombra = pieza.gameObject.AddComponent<Shadow>();
+        sombra.effectColor = _colorSombra;
+        sombra.effectDistance = new Vector2(1.5f, -2f);
+        piezas.Add(pieza);
+    }
+
+    // Línea fina anclada abajo a la derecha. Devuelve el relleno (se llena moviendo su anchorMax.x)
+    private Image CrearLineaCorta(string nombre, Transform padre, Vector2 posicion, Vector2 tamano)
+    {
+        Image fondo = CrearImagen(nombre, padre, new Color(1f, 1f, 1f, 0.18f));
+        Fijar(fondo.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), posicion, tamano);
+
+        Image relleno = CrearImagen("Relleno", fondo.transform, _colorClaro);
+        Estirar(relleno.rectTransform);
+        return relleno;
+    }
+
+    private void ActualizarInclinacion(float dt)
+    {
+        if (_figuraCabeceo == null) return;
+
+        Transform coche = _cuerpo != null ? _cuerpo.transform : (_motor != null ? _motor.transform : null);
+        if (coche == null) return;
+
+        Vector3 delante = coche.forward;
+        Vector3 derecha = coche.right;
+
+        float cabeceo = Mathf.Asin(Mathf.Clamp(delante.y, -1f, 1f)) * Mathf.Rad2Deg;   // + = morro arriba
+        float alabeo = Mathf.Asin(Mathf.Clamp(derecha.y, -1f, 1f)) * Mathf.Rad2Deg;    // + = lado derecho arriba
+        float k = 1f - Mathf.Exp(-10f * dt);
+        _cabeceo = Mathf.Lerp(_cabeceo, cabeceo, k);
+        _alabeo = Mathf.Lerp(_alabeo, alabeo, k);
+
+        _figuraCabeceo.localRotation = Quaternion.Euler(0f, 0f, _cabeceo);
+        _figuraAlabeo.localRotation = Quaternion.Euler(0f, 0f, _alabeo);
+
+        _textoCabeceo.text = Mathf.RoundToInt(Mathf.Abs(_cabeceo)) + "°";
+        _textoAlabeo.text = Mathf.RoundToInt(Mathf.Abs(_alabeo)) + "°";
+        Tenir(_piezasCabeceo, _textoCabeceo, Mathf.Abs(_cabeceo));
+        Tenir(_piezasAlabeo, _textoAlabeo, Mathf.Abs(_alabeo));
+    }
+
+    // Cinta horizontal arriba en el centro: una marca cada 15°, letra cada 45°, y debajo los grados exactos
+    private void ConstruirBrujula(Transform padre)
+    {
+        Vector2 arribaCentro = new Vector2(0.5f, 1f);
+        Vector2 centro = new Vector2(0.5f, 0.5f);
+
+        RectTransform cinta = CrearRect("Brujula", padre);
+        Fijar(cinta, arribaCentro, arribaCentro, new Vector2(0f, -24f), new Vector2(_anchoBrujula, 80f));
+        _cintaBrujula = cinta;
+
+        for (int angulo = 0; angulo < 360; angulo += 15)
+        {
+            Graphic grafico;
+            float alfa;
+
+            if (angulo % 45 == 0)
+            {
+                bool principal = angulo % 90 == 0;   // n, e, s, o
+                Text letra = CrearTextoSuave("Letra" + angulo, cinta, principal ? 32 : 20, TextAnchor.MiddleCenter,
+                                             _colorClaro, principal ? _fuenteGruesa : _fuenteFina);
+                letra.text = Cardinales[angulo / 45];
+                Fijar(letra.rectTransform, arribaCentro, centro, new Vector2(0f, -32f), new Vector2(50f, 40f));
+                grafico = letra;
+                alfa = principal ? 1f : 0.8f;
+            }
+            else
+            {
+                Image raya = CrearImagen("Raya" + angulo, cinta, _colorClaro);
+                Fijar(raya.rectTransform, arribaCentro, centro, new Vector2(0f, -32f), new Vector2(2f, 10f));
+                grafico = raya;
+                alfa = 0.5f;
+            }
+
+            _marcasBrujula.Add(new MarcaBrujula { Grafico = grafico, Angulo = angulo, Alfa = alfa });
+        }
+
+        // Marca fija del centro: hacia dónde apunta el morro
+        Image indicador = CrearImagen("Indicador", cinta, _colorAmbar);
+        Fijar(indicador.rectTransform, arribaCentro, arribaCentro, Vector2.zero, new Vector2(3f, 10f));
+
+        _textoGradosRumbo = CrearTextoSuave("GradosRumbo", cinta, 20, TextAnchor.MiddleCenter, Atenuado(_colorClaro, 0.75f), _fuenteFina);
+        Fijar(_textoGradosRumbo.rectTransform, arribaCentro, centro, new Vector2(0f, -94f), new Vector2(120f, 26f));   // deja sitio a los iconos
+    }
+
+    private void ActualizarBrujula(float dt)
+    {
+        if (_marcasBrujula.Count == 0) return;
+
+        Transform coche = _cuerpo != null ? _cuerpo.transform : (_motor != null ? _motor.transform : null);
+        if (coche == null) return;
+
+        // 0 = norte (+Z del mundo), 90 = este (+X)
+        Vector3 delante = coche.forward;
+        if (delante.x * delante.x + delante.z * delante.z > 0.0001f)
+        {
+            float rumbo = Mathf.Atan2(delante.x, delante.z) * Mathf.Rad2Deg;
+            _rumbo = Mathf.Repeat(Mathf.LerpAngle(_rumbo, rumbo, 1f - Mathf.Exp(-12f * dt)), 360f);
+        }
+
+        float pixelesPorGrado = _anchoBrujula / _gradosBrujula;
+        float mitad = _anchoBrujula * 0.5f;
+
+        foreach (MarcaBrujula marca in _marcasBrujula)
+        {
+            float x = Mathf.DeltaAngle(_rumbo, marca.Angulo) * pixelesPorGrado;
+
+            RectTransform r = marca.Grafico.rectTransform;
+            r.anchoredPosition = new Vector2(x, r.anchoredPosition.y);
+
+            // Se desvanece hacia los extremos de la cinta
+            float borde = Mathf.Clamp01((mitad - Mathf.Abs(x)) / (mitad * 0.6f));
+            marca.Grafico.color = Atenuado(_colorClaro, marca.Alfa * borde);
+        }
+
+        // Debajo, los grados. Si apuntas a un sitio, a qué distancia está
+        int metros = ActualizarIconosBrujula(coche.position, pixelesPorGrado, mitad);
+        int grados = Mathf.RoundToInt(_rumbo) % 360;
+        int mostrar = metros >= 0 ? 1000 + metros : grados;   // a partir de 1000 son metros
+        if (mostrar != _rumboMostrado)
+        {
+            _rumboMostrado = mostrar;
+            _textoGradosRumbo.text = metros >= 0 ? metros + " m" : grados.ToString("000") + "°";
+        }
+    }
+
+    // Coloca un icono por cada sitio cercano. Devuelve los metros al que tienes delante, o -1 si no hay ninguno
+    private int ActualizarIconosBrujula(Vector3 coche, float pixelesPorGrado, float mitad)
+    {
+        float anguloMenor = AnguloApuntado;
+        int metros = -1;
+
+        foreach (MarcaMapa marca in MarcasMapa.Todas)
+        {
+            Vector3 hacia = marca.Punto - coche;
+            float distancia = new Vector2(hacia.x, hacia.z).magnitude;
+            bool siempre = marca.Alcance <= 0f;
+            bool visible = marca.Visible && distancia > 12f && (siempre || distancia < marca.Alcance);
+
+            _iconosBrujula.TryGetValue(marca, out Image icono);
+            if (!visible)
+            {
+                if (icono != null) icono.enabled = false;
+                continue;
+            }
+
+            if (icono == null)
+            {
+                icono = CrearImagen("Icono" + marca.Icono, _cintaBrujula, marca.Color);
+                icono.sprite = MarcasMapa.SpriteDe(marca.Icono);
+                Shadow sombra = icono.gameObject.AddComponent<Shadow>();
+                sombra.effectColor = _colorSombra;
+                sombra.effectDistance = new Vector2(1.5f, -2f);
+                _iconosBrujula[marca] = icono;
+            }
+            icono.enabled = true;
+
+            float angulo = Mathf.DeltaAngle(_rumbo, Mathf.Atan2(hacia.x, hacia.z) * Mathf.Rad2Deg);
+            float x = angulo * pixelesPorGrado;
+            float alfa = Mathf.Clamp01((mitad - Mathf.Abs(x)) / (mitad * 0.4f));
+            if (siempre)
+            {
+                // La base no se pierde nunca: si queda fuera, espera en el extremo
+                x = Mathf.Clamp(x, -mitad, mitad);
+                alfa = Mathf.Max(alfa, 0.45f);
+            }
+            else
+            {
+                alfa *= Mathf.Clamp01((marca.Alcance - distancia) / (marca.Alcance * 0.15f));   // aparece poco a poco
+            }
+
+            // Más grande cuanto más cerca
+            float lado = siempre ? 24f : Mathf.Lerp(30f, 18f, distancia / marca.Alcance);
+            Fijar(icono.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(x, AlturaIconos), new Vector2(lado, lado));
+            icono.color = Atenuado(marca.Color, alfa);
+
+            if (Mathf.Abs(angulo) < anguloMenor)
+            {
+                anguloMenor = Mathf.Abs(angulo);
+                metros = Mathf.RoundToInt(distancia / 5f) * 5;   // de 5 en 5, para que no baile
+            }
+        }
+        return metros;
+    }
+
+    // ---------------------------------------------------------------- avisos del mundo, encargos y foto
+
+    // Texto corto bajo la brújula. El último sustituye al anterior
+    public void Avisar(string texto, Color color)
+    {
+        _nota = texto;
+        _colorNota = color;
+        _notaNacida = Time.unscaledTime;
+        _notaHasta = _notaNacida + DuracionNota;
+        if (_textoNota != null) _textoNota.text = texto;
+    }
+
+    // Línea fija encima de los indicadores mientras dura algo (un pasajero, un remolque). null la quita
+    public void PonerEncargo(string clave, string texto)
+    {
+        int i = _encargos.FindIndex(e => e.Key == clave);
+        if (string.IsNullOrEmpty(texto)) { if (i >= 0) _encargos.RemoveAt(i); }
+        else if (i >= 0) _encargos[i] = new KeyValuePair<string, string>(clave, texto);
+        else _encargos.Add(new KeyValuePair<string, string>(clave, texto));
+        RefrescarEncargos();
+    }
+
+    // La foto del mapa del tesoro, arriba a la izquierda, hasta que se quite
+    public void MostrarFoto(Texture2D foto, string pie)
+    {
+        _foto = foto;
+        _pieFoto = pie;
+        _fotoNacida = Time.unscaledTime;
+        ConstruirFoto();
+    }
+
+    public void QuitarFoto()
+    {
+        _foto = null;
+        if (_marcoFoto != null) Destroy(_marcoFoto.gameObject);
+        _marcoFoto = null;
+    }
+
+    private void ConstruirNotas(Transform padre)
+    {
+        bool colina = _estilo == EstiloHud.Colina;
+        Vector2 arribaCentro = new Vector2(0.5f, 1f);
+
+        _textoNota = CrearTextoSuave("Nota", padre, 34, TextAnchor.MiddleCenter, Color.clear, _fuenteGruesa);
+        _textoNota.text = _nota;
+        Fijar(_textoNota.rectTransform, arribaCentro, arribaCentro, new Vector2(0f, colina ? -138f : -40f), new Vector2(1200f, 46f));
+
+        // Encima de los inclinómetros en Colina; encima de los paneles en los demás
+        _textoEncargos = CrearTextoSuave("Encargos", padre, 24, TextAnchor.LowerLeft, _colorClaro, _fuenteFina);
+        Fijar(_textoEncargos.rectTransform, Vector2.zero, Vector2.zero, new Vector2(_margen.x + 12f, colina ? _margen.y + 116f : 180f), new Vector2(600f, 70f));
+        RefrescarEncargos();
+
+        ConstruirFoto();
+    }
+
+    private void RefrescarEncargos()
+    {
+        if (_textoEncargos == null) return;
+        string texto = "";
+        foreach (KeyValuePair<string, string> encargo in _encargos) texto += (texto.Length > 0 ? "\n" : "") + encargo.Value;
+        _textoEncargos.text = texto;
+    }
+
+    private void ConstruirFoto()
+    {
+        if (_marcoFoto != null) Destroy(_marcoFoto.gameObject);
+        _marcoFoto = null;
+        if (_foto == null || _lienzo == null) return;
+
+        Vector2 arribaIzq = new Vector2(0f, 1f);
+        Vector2 arribaCentro = new Vector2(0.5f, 1f);
+
+        // Papel con la foto pegada, algo torcido
+        Image marco = CrearImagen("FotoMapa", _lienzo.transform, new Color(0.93f, 0.87f, 0.74f));
+        _marcoFoto = marco.rectTransform;
+        Fijar(_marcoFoto, arribaIzq, new Vector2(0.5f, 0.5f), new Vector2(_margen.x + 160f, -_margen.y - 140f), new Vector2(304f, 250f));
+        _marcoFoto.localRotation = Quaternion.Euler(0f, 0f, 2.5f);
+        Shadow sombra = marco.gameObject.AddComponent<Shadow>();
+        sombra.effectColor = new Color(0f, 0f, 0f, 0.4f);
+        sombra.effectDistance = new Vector2(3f, -4f);
+
+        GameObject objeto = new GameObject("Imagen", typeof(RectTransform), typeof(RawImage));
+        objeto.transform.SetParent(_marcoFoto, false);
+        RawImage imagen = objeto.GetComponent<RawImage>();
+        imagen.texture = _foto;
+        imagen.raycastTarget = false;
+        Fijar(imagen.rectTransform, arribaCentro, arribaCentro, new Vector2(0f, -12f), new Vector2(280f, 194f));
+
+        Text pie = CrearTextoSuave("Pie", _marcoFoto, 21, TextAnchor.MiddleCenter, new Color(0.32f, 0.21f, 0.12f), _fuenteGruesa);
+        pie.text = _pieFoto;
+        pie.GetComponent<Shadow>().enabled = false;
+        Fijar(pie.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(290f, 30f));
+        ActualizarFoto();
+    }
+
+    // Entra con un pequeño rebote
+    private void ActualizarFoto()
+    {
+        if (_marcoFoto == null) return;
+        float t = Mathf.Clamp01((Time.unscaledTime - _fotoNacida) / 0.45f);
+        _marcoFoto.localScale = Vector3.one * (1f - Mathf.Pow(1f - t, 3f) + 0.12f * Mathf.Sin(t * Mathf.PI));
+    }
+
+    private void ActualizarNota()
+    {
+        if (_textoNota == null) return;
+        float ahora = Time.unscaledTime;
+        float entrada = Mathf.Clamp01((ahora - _notaNacida) / 0.15f);
+        float salida = Mathf.Clamp01((_notaHasta - ahora) / 0.5f);
+        _textoNota.color = Atenuado(_colorNota, _notaHasta > 0f ? Mathf.Min(entrada, salida) : 0f);
+        _textoNota.rectTransform.localScale = Vector3.one * (1f + 0.15f * (1f - entrada));
+    }
+
+    // Blanco en terreno normal, ámbar si está muy inclinado, rojo si va a volcar
+    private void Tenir(List<Image> piezas, Text grados, float angulo)
+    {
+        Color color = _colorClaro;
+        if (angulo >= _anguloPeligro)
+            color = Color.Lerp(_colorRojo, _colorClaro, Mathf.PingPong(Time.unscaledTime * 3f, 0.5f));
+        else if (angulo >= _anguloAviso)
+            color = Color.Lerp(_colorAmbar, _colorRojo, Mathf.InverseLerp(_anguloAviso, _anguloPeligro, angulo));
+
+        foreach (Image pieza in piezas) pieza.color = color;
+        grados.color = angulo >= _anguloAviso ? color : Atenuado(_colorClaro, 0.75f);
+    }
+
+    private static readonly string[] Cardinales = { "n", "ne", "e", "se", "s", "so", "o", "no" };
+
+    private static Color Atenuado(Color c, float alfa)
+    {
+        return new Color(c.r, c.g, c.b, c.a * alfa);
+    }
+
+    private string Txt(string texto)
+    {
+        return _minusculas ? texto.ToLower() : texto;
+    }
+
+    // El panel del dinero (DineroUI) se adapta al estilo Colina, y vuelve a su aspecto con los demás
+    private void EstilizarDinero()
+    {
+        DineroUI dinero = FindFirstObjectByType<DineroUI>();
+        if (dinero == null) return;
+        dinero.EstiloMinimo(_estilizarDinero && _estilo == EstiloHud.Colina, _fuenteGruesa, _colorClaro, _colorSombra);
+    }
+
+    // Texto con letra redondeada y sombra suave (sin contorno)
+    private Text CrearTextoSuave(string nombre, Transform padre, int tamano, TextAnchor alineacion, Color color, Font fuente)
+    {
+        GameObject objeto = new GameObject(nombre, typeof(RectTransform), typeof(Text), typeof(Shadow));
+        objeto.transform.SetParent(padre, false);
+
+        Text texto = objeto.GetComponent<Text>();
+        texto.font = fuente;
+        texto.fontSize = tamano;
+        texto.alignment = alineacion;
+        texto.color = color;
+        texto.raycastTarget = false;
+        texto.horizontalOverflow = HorizontalWrapMode.Overflow;
+        texto.verticalOverflow = VerticalWrapMode.Overflow;
+
+        Shadow sombra = objeto.GetComponent<Shadow>();
+        sombra.effectColor = _colorSombra;
+        sombra.effectDistance = new Vector2(1.5f, -2f);
+        return texto;
     }
 
     // ----- Compacto: una franja baja y centrada
@@ -896,7 +1687,9 @@ public class HudConduccion : MonoBehaviour
 // Se crean la primera vez que se piden.
 public static class HudSprites
 {
-    private static Sprite _placa, _barraFondo, _relleno, _disco, _anillo;
+    private static Sprite _placa, _barraFondo, _relleno, _disco, _anillo, _surtidor;
+
+    public static Sprite Surtidor { get { if (_surtidor == null) _surtidor = CrearSurtidor(); return _surtidor; } }
 
     public static Sprite Placa { get { if (_placa == null) _placa = CrearPlaca(); return _placa; } }
     public static Sprite BarraFondo { get { if (_barraFondo == null) _barraFondo = CrearBarraFondo(); return _barraFondo; } }
@@ -1035,6 +1828,58 @@ public static class HudSprites
         tex.SetPixels32(px);
         tex.Apply();
         return Sprite.Create(tex, new Rect(0, 0, 4, alto), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    // Surtidor de gasolina: silueta blanca (se tiñe con Image.color) con cuerpo, ventana, peana y manguera
+    private static Sprite CrearSurtidor()
+    {
+        const int n = 64;
+        Texture2D tex = Nueva(n, n);
+        Color32[] px = new Color32[n * n];
+
+        Vector2[] manguera =
+        {
+            new Vector2(36f, 28f), new Vector2(45f, 28f), new Vector2(45f, 15f), new Vector2(49f, 11f),
+            new Vector2(53f, 11f), new Vector2(57f, 15f), new Vector2(57f, 41f), new Vector2(47f, 53f)
+        };
+
+        for (int y = 0; y < n; y++)
+        {
+            for (int x = 0; x < n; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+
+                float cuerpo = DistanciaCaja(p, new Vector2(23f, 34f), new Vector2(14f, 26f), 4f);
+                float ventana = DistanciaCaja(p, new Vector2(23f, 45f), new Vector2(8f, 7f), 1.5f);
+                float peana = DistanciaCaja(p, new Vector2(23f, 5f), new Vector2(19f, 3.5f), 1.5f);
+                float d = Mathf.Min(Mathf.Max(cuerpo, -ventana), peana);
+
+                for (int i = 0; i < manguera.Length - 1; i++)
+                    d = Mathf.Min(d, DistanciaSegmento(p, manguera[i], manguera[i + 1]) - 2.5f);
+
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(0.5f - d) * 255f));
+            }
+        }
+
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    // Distancia con signo a un rectángulo de esquinas redondeadas (negativa = dentro)
+    private static float DistanciaCaja(Vector2 p, Vector2 centro, Vector2 medio, float radio)
+    {
+        float qx = Mathf.Abs(p.x - centro.x) - medio.x + radio;
+        float qy = Mathf.Abs(p.y - centro.y) - medio.y + radio;
+        float fuera = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
+        return fuera + Mathf.Min(Mathf.Max(qx, qy), 0f) - radio;
+    }
+
+    private static float DistanciaSegmento(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return Vector2.Distance(p, a + ab * t);
     }
 
     // Disco (grosor 0) o anillo (grosor = fracción del radio), con borde suave

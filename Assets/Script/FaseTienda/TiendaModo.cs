@@ -3,8 +3,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
+// Pantalla de tienda, sin recuadros y sobre el mundo en vivo (estilo en UiMinima).
+//   arriba:            stock a la izquierda, clientes que quedan en el centro, dinero a la derecha
+//   abajo izquierda:   el cliente, lo que dice, el precio y las acciones; debajo, la gasolina
+//   abajo derecha:     coche en el taller (si has remolcado alguno) y volver a conducir
 public class TiendaModo : MonoBehaviour
 {
     [Header("Referencias (si se dejan vacías, se buscan solas)")]
@@ -12,97 +17,84 @@ public class TiendaModo : MonoBehaviour
     [SerializeField] private Cartera _cartera;
     [SerializeField] private GasolinaCoche _gasolina;
     [SerializeField] private Mostrador _mostrador;
-    [SerializeField] private VistaPaisaje _vista;   // opcional: si no hay, el paisaje es un fondo de color
 
     [Header("Gasolina")]
-    [SerializeField, Min(1)] private int _precioGasolina = 2;   // € por cada unidad del depósito
+    [SerializeField, Min(1)] private int _precioGasolina = 2;   // $ por cada unidad del depósito
 
-    [Header("Fondo de la tienda")]
-    [SerializeField] private bool _usarMundoEnVivo = false;   // false: se ve el dibujo Fondo.png; true: el mundo 3D por la ventana
-    [SerializeField] private Color _colorTelon = new Color(0.08f, 0.06f, 0.05f, 1f);    // lo que rodea la escena si la pantalla no es 16:9
+    [Header("Cámara (se coloca sola delante del puesto)")]
+    [SerializeField] private float _distanciaCamara = 15f;      // m delante del puesto
+    [SerializeField] private float _alturaCamara = 4.5f;        // m: elevada, para que el coche aparcado no la tape
+    [SerializeField] private float _alturaMirada = 1.6f;        // m: altura a la que mira. Más baja = el puesto sale más arriba
+    [SerializeField] private float _puestoALaDerecha = 2.2f;    // m que se aparta el puesto hacia la derecha de la imagen
+    [SerializeField, Range(15f, 80f)] private float _fovCamara = 35f;
+    [SerializeField] private Color _colorDegradado = new Color(0.07f, 0.05f, 0.04f, 0.8f);   // oscurece detrás de los textos
 
-    [Header("Colores")]
-    [SerializeField] private Color _colorPanel = new Color(0.14f, 0.11f, 0.10f, 1f);    // marrón oscuro
-    [SerializeField] private Color _colorArena = new Color(0.93f, 0.80f, 0.55f, 1f);    // paisaje sin cámara
-    [SerializeField] private Color _colorSuelo = new Color(0.84f, 0.66f, 0.38f, 1f);    // franja de suelo sin cámara
-    [SerializeField] private Color _colorBoton = new Color(0.69f, 0.29f, 0.08f, 1f);    // naranja
-    [SerializeField] private Color _colorAceptar = new Color(0.20f, 0.55f, 0.30f, 1f);  // verde
-    [SerializeField] private Color _colorRechazar = new Color(0.65f, 0.20f, 0.18f, 1f); // rojo
-    [SerializeField] private Color _colorPedir = new Color(0.78f, 0.55f, 0.10f, 1f);    // ámbar
-
-    [Header("Textos sobre la madera")]
-    [SerializeField] private Color _colorTextoClaro = new Color(1f, 0.94f, 0.82f, 1f);  // crema
-    [SerializeField] private Color _colorOferta = new Color(0.97f, 0.69f, 0.31f, 1f);   // ámbar claro
-    [SerializeField] private Color _colorExito = new Color(0.50f, 0.90f, 0.45f, 1f);    // verde claro
-    [SerializeField] private Color _colorFallo = new Color(1f, 0.45f, 0.38f, 1f);       // rojo claro
-
-    [Header("Tiempos y texto")]
+    [Header("Tiempos")]
     [SerializeField] private float _velocidadFundido = 3f;       // alfa por segundo
     [SerializeField] private float _pausaEntreClientes = 0.9f;   // s mostrando el resultado
-    [SerializeField] private int _tamanoTexto = 34;
 
-    private const string Moneda = " €";   // cambia aquí el símbolo si quieres otro
-    private const float AlturaFila = 38f;
-    private const int TamanoFila = 22;
-    private const string CarpetaArte = "UI_Tienda/";   // dentro de Assets/Resources
+    private const float Margen = 48f;         // igual que el HUD de conducción
+    private const float AlturaFila = 34f;
+    private const float XTrato = 430f;        // columna del trato, a la derecha del retrato
+    private const float AnchoLineaGas = 280f;
+    private const float EsperaTrasPedir = 0.3f;   // s: evita vender sin querer con un doble clic en "pedir"
 
-    // La ventana por la que se ve fuera, medida sobre el dibujo del interior (Interior.png).
-    // Si cambias el dibujo, ajusta estos dos números
-    private static readonly Vector2 PosHueco = new Vector2(-218f, 39f);
-    private static readonly Vector2 TamHueco = new Vector2(739f, 332f);
-
-    private Font _fuente;          // para casi todo: Anton
-    private Font _fuenteDialogo;   // para lo que dice el cliente: Crimson Text cursiva
-    private bool UsaMundo { get { return _usarMundoEnVivo && _vista != null; } }
-    private Sprite _spriteCirculo;
     private readonly Dictionary<string, Sprite> _spritesCliente = new Dictionary<string, Sprite>();
     private CanvasGroup _grupo;
-    private Color _colorOscuro = new Color(0.14f, 0.11f, 0.10f);
+    private Image _telon;   // negro, por encima de todo: para cambiar de cámara sin que se vea
 
-    // Cartera y stock
+    // Dinero y stock
     private Text _textoDinero;
     private RectTransform _contenedorFilas;
-    private Text _textoTotal;
 
     // Cliente
     private GameObject _grupoCliente;
     private Image _imagenCliente;
-    private Image _imagenCabeza;
-    private Image _imagenCuerpo;
+    private Color _colorRetrato = Color.white;
+    private Vector2 _posRetrato;
     private Text _textoTipo;
     private Text _textoFrase;
     private Coroutine _efectoRetrato;
 
-    // Selector de precio
-    private int _precioElegido;          // lo que pides por unidad
-    private bool _botonesActivos;        // si ahora se puede interactuar (hay un cliente esperando)
-    private Text _textoSelector;
-    private Button _botonMenos;
-    private Button _botonMas;
-    private Vector2 _posRetrato;
-
-    // Información del trato y caja
+    // Trato
+    private int _precioElegido;          // lo que marca el selector, por unidad
+    private Peticion _peticion;
+    private bool _hayTrato;              // hay un cliente esperando respuesta
+    private float _ignorarHasta;
     private Text _textoRestantes;
     private Text _textoQuiere;
-    private Text _textoOfrece;
-    private Text _textoMercado;
+    private Text _textoPrecio;
+    private Text _textoDetalle;
     private Text _textoResultado;
-    private Text _textoCaja;
-
-    // Botones
-    private Button _botonAceptar;
-    private Button _botonPedir;
-    private Button _botonRechazar;
+    private Text _textoSinClientes;
+    private Button _botonMenos;
+    private Button _botonMas;
+    private GameObject _acciones;
+    private Text _etiquetaPrincipal;     // "vender por 36 $" o "pedir 13 $"
 
     // Gasolina
+    private Image _lineaGasolina;
+    private Image _iconoGasolina;
     private Text _textoGasolina;
     private Button _botonGasolina;
     private Text _etiquetaGasolina;
 
-    private Canvas _canvasHud;   // el HUD de dinero de la conducción, que se esconde mientras la tienda está abierta
-    private bool _hudOculto;
+    // Taller: el coche remolcado que espera piezas
+    private EncargosTaller _taller;
+    private GameObject _grupoTaller;
+    private Text _textoTaller;
+    private Button _botonTaller;
+    private Text _etiquetaTaller;
+
+    // Lo que se apaga mientras la tienda está abierta
+    private Camera _camara;
+    private Camera _camaraPrincipal;
+    private HudConduccion _hud;
+    private readonly List<Canvas> _lienzosOcultos = new List<Canvas>();
+    private Canvas _lienzoFinSalida;
 
     private Coroutine _pendiente;
+    private Coroutine _desvelando;
     private bool _abierta;
     private bool _listo;
     private bool _textosRefrescados;
@@ -112,9 +104,9 @@ public class TiendaModo : MonoBehaviour
         if (_tienda == null) _tienda = FindFirstObjectByType<TiendaDestino>();
         if (_cartera == null) _cartera = FindFirstObjectByType<Cartera>();
         if (_gasolina == null) _gasolina = FindFirstObjectByType<GasolinaCoche>();
-        if (_vista == null) _vista = FindFirstObjectByType<VistaPaisaje>();
         if (_mostrador == null) _mostrador = GetComponent<Mostrador>();
         if (_mostrador == null) _mostrador = gameObject.AddComponent<Mostrador>();
+        _taller = FindFirstObjectByType<EncargosTaller>();   // solo existe si hay sitios de interés en la escena
 
         if (_tienda == null || _cartera == null || _gasolina == null)
         {
@@ -123,17 +115,11 @@ public class TiendaModo : MonoBehaviour
             return;
         }
 
-        // Las fuentes están en Assets/Resources/UI_Tienda/Fuentes. Si faltan, se usa la de Unity
-        Font integrada = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        _fuente = Resources.Load<Font>(CarpetaArte + "Fuentes/Anton-Regular");
-        if (_fuente == null) _fuente = integrada;
-        _fuenteDialogo = Resources.Load<Font>(CarpetaArte + "Fuentes/CrimsonText-Italic");
-        if (_fuenteDialogo == null) _fuenteDialogo = _fuente;
-        _spriteCirculo = CrearSpriteCirculo(128);
-        _colorPanel.a = 1f;   // paneles opacos: si no, se transparenta el HUD de debajo
         AsegurarEventSystem();
+        CrearCamara();
         ConstruirInterfaz();
-        Ocultar();
+        _grupo.alpha = 0f;
+        _grupo.blocksRaycasts = false;
         _listo = true;
     }
 
@@ -147,6 +133,7 @@ public class TiendaModo : MonoBehaviour
         _mostrador.Atendido += AlAtender;
         _mostrador.TardeTerminada += AlTerminarTarde;
         _mostrador.ClienteReacciona += AlReaccionarCliente;
+        if (_taller != null) _taller.Cambiado += ActualizarTaller;
     }
 
     private void OnDisable()
@@ -159,36 +146,50 @@ public class TiendaModo : MonoBehaviour
         _mostrador.Atendido -= AlAtender;
         _mostrador.TardeTerminada -= AlTerminarTarde;
         _mostrador.ClienteReacciona -= AlReaccionarCliente;
+        if (_taller != null) _taller.Cambiado -= ActualizarTaller;
     }
+
+    // ---------- Abrir y cerrar ----------
 
     // SalidaManager lo usa con: yield return modoTienda.Abrir();
     // El código se queda esperando aquí hasta que el jugador cierre la tienda
     public IEnumerator Abrir()
     {
+        if (_desvelando != null)
+        {
+            StopCoroutine(_desvelando);
+            TerminarDesvelar();
+        }
+
         _abierta = true;
         RefrescarTextos();
         Redibujar();
         AlCambiarDinero(_cartera.Dinero, 0);
         LimpiarMostrador();
-        if (UsaMundo) _vista.Mostrar(true);
-        OcultarHud();
 
-        // Fundido de entrada
-        _grupo.interactable = true;
+        // A negro, cambio de cámara y se abre. Los botones no responden hasta que se ve la tienda
+        PonerTelon(1f);
+        yield return Fundir(a => _grupo.alpha = a, _grupo.alpha, 1f);
+        CambiarAlPuesto();
+        yield return Fundir(PonerTelon, 1f, 0f);
         _grupo.blocksRaycasts = true;
-        while (_grupo.alpha < 1f)
-        {
-            _grupo.alpha = Mathf.MoveTowards(_grupo.alpha, 1f, _velocidadFundido * Time.unscaledDeltaTime);
-            yield return null;
-        }
 
-        // Cuando ya se ve la tienda, entra el primer cliente
         _mostrador.Empezar();
 
-        // Esperamos a que se pulse el botón
         while (_abierta) yield return null;
 
-        Ocultar();
+        _grupo.blocksRaycasts = false;
+        if (_pendiente != null)
+        {
+            StopCoroutine(_pendiente);
+            _pendiente = null;
+        }
+
+        yield return Fundir(PonerTelon, 0f, 1f);
+        VolverAlCoche();
+
+        // La salida se reinicia ya, detrás del negro, y el negro se retira por su cuenta
+        _desvelando = StartCoroutine(Desvelar());
     }
 
     private void Cerrar()
@@ -196,45 +197,35 @@ public class TiendaModo : MonoBehaviour
         _abierta = false;
     }
 
-    private void Ocultar()
+    private IEnumerator Desvelar()
     {
-        if (_pendiente != null)
-        {
-            StopCoroutine(_pendiente);
-            _pendiente = null;
-        }
-
-        if (UsaMundo) _vista.Mostrar(false);
-        MostrarHud();
-        _grupo.alpha = 0f;
-        _grupo.interactable = false;
-        _grupo.blocksRaycasts = false;
+        yield return null;   // un fotograma, para que el coche y la cámara ya estén en su sitio
+        yield return Fundir(a => _grupo.alpha = a, 1f, 0f);
+        yield return new WaitForSecondsRealtime(0.5f);   // lo que tarda en apagarse, oculto, el resumen de fin de salida
+        TerminarDesvelar();
     }
 
-    // El dinero de la conducción se dibuja encima de todo y se cuela en la tienda: lo apagamos mientras está abierta
-    private void OcultarHud()
+    private void TerminarDesvelar()
     {
-        if (_canvasHud == null)
-        {
-            // El HUD crea su propio lienzo con este nombre, hijo de DineroUI
-            DineroUI hud = FindFirstObjectByType<DineroUI>();
-            if (hud != null)
-            {
-                Transform lienzo = hud.transform.Find("CanvasDinero");
-                if (lienzo != null) _canvasHud = lienzo.GetComponent<Canvas>();
-            }
-        }
-
-        if (_canvasHud == null || _hudOculto) return;
-        _canvasHud.enabled = false;
-        _hudOculto = true;
+        _desvelando = null;
+        if (_lienzoFinSalida != null) _lienzoFinSalida.enabled = true;
     }
 
-    private void MostrarHud()
+    private IEnumerator Fundir(System.Action<float> poner, float desde, float hasta)
     {
-        if (!_hudOculto) return;
-        if (_canvasHud != null) _canvasHud.enabled = true;
-        _hudOculto = false;
+        float alfa = desde;
+        while (!Mathf.Approximately(alfa, hasta))
+        {
+            alfa = Mathf.MoveTowards(alfa, hasta, _velocidadFundido * Time.unscaledDeltaTime);
+            poner(alfa);
+            yield return null;
+        }
+        poner(hasta);
+    }
+
+    private void PonerTelon(float alfa)
+    {
+        _telon.color = new Color(0f, 0f, 0f, alfa);
     }
 
     // Los textos que se crean con su contenido ya puesto se dibujan con la resolución del momento
@@ -253,6 +244,95 @@ public class TiendaModo : MonoBehaviour
         }
     }
 
+    // ---------- Cámara y HUD de conducción ----------
+
+    private void CrearCamara()
+    {
+        GameObject objeto = new GameObject("CamaraTienda");
+        objeto.transform.SetParent(transform, false);
+        _camara = objeto.AddComponent<Camera>();
+        _camara.enabled = false;
+    }
+
+    private void CambiarAlPuesto()
+    {
+        _camaraPrincipal = Camera.main;
+        if (_camaraPrincipal != null)
+        {
+            // Mismo cielo, mismas capas y mismos efectos que al conducir
+            _camara.CopyFrom(_camaraPrincipal);
+            UniversalAdditionalCameraData origen = _camaraPrincipal.GetUniversalAdditionalCameraData();
+            UniversalAdditionalCameraData datos = _camara.GetUniversalAdditionalCameraData();
+            datos.renderPostProcessing = origen.renderPostProcessing;
+            datos.antialiasing = origen.antialiasing;
+            datos.antialiasingQuality = origen.antialiasingQuality;
+            datos.volumeLayerMask = origen.volumeLayerMask;
+        }
+
+        ColocarCamara();
+        _camara.enabled = true;
+        if (_camaraPrincipal != null) _camaraPrincipal.enabled = false;
+
+        // El HUD se apaga entero: si no, F3 crearía otro lienzo encima de la tienda
+        _hud = FindFirstObjectByType<HudConduccion>();
+        OcultarLienzos(_hud);
+        if (_hud != null) _hud.enabled = false;
+        OcultarLienzos(FindFirstObjectByType<DineroUI>());
+
+        PantallaFinSalida fin = FindFirstObjectByType<PantallaFinSalida>();
+        Transform lienzoFin = fin != null ? fin.transform.Find("CanvasFinSalida") : null;
+        _lienzoFinSalida = lienzoFin != null ? lienzoFin.GetComponent<Canvas>() : null;
+        if (_lienzoFinSalida != null)
+        {
+            _lienzosOcultos.Remove(_lienzoFinSalida);   // este vuelve más tarde, en TerminarDesvelar
+            _lienzoFinSalida.enabled = false;
+        }
+    }
+
+    private void VolverAlCoche()
+    {
+        if (_camaraPrincipal != null) _camaraPrincipal.enabled = true;
+        _camara.enabled = false;
+
+        if (_hud != null) _hud.enabled = true;
+        foreach (Canvas lienzo in _lienzosOcultos)
+        {
+            if (lienzo != null) lienzo.enabled = true;
+        }
+        _lienzosOcultos.Clear();
+    }
+
+    private void OcultarLienzos(Component origen)
+    {
+        if (origen == null) return;
+        foreach (Canvas lienzo in origen.GetComponentsInChildren<Canvas>())
+        {
+            if (!lienzo.enabled) continue;
+            lienzo.enabled = false;
+            _lienzosOcultos.Add(lienzo);
+        }
+    }
+
+    // Delante del puesto, algo elevada y mirando un poco a su izquierda, para dejar sitio al cliente
+    private void ColocarCamara()
+    {
+        Vector3 frente = Vector3.ProjectOnPlane(_tienda.transform.forward, Vector3.up).normalized;
+        Vector3 derechaImagen = Vector3.Cross(Vector3.up, -frente);   // la cámara mira hacia -frente
+        Vector3 centro = _tienda.transform.position - derechaImagen * _puestoALaDerecha;
+
+        Vector3 posicion = centro + frente * _distanciaCamara + Vector3.up * _alturaCamara;
+        Vector3 mirada = centro + Vector3.up * _alturaMirada;
+
+        _camara.transform.SetPositionAndRotation(posicion, Quaternion.LookRotation(mirada - posicion, Vector3.up));
+        _camara.fieldOfView = _fovCamara;
+    }
+
+    // Con el juego en marcha y la tienda abierta, los cambios del Inspector se ven al momento
+    private void OnValidate()
+    {
+        if (Application.isPlaying && _camara != null && _camara.enabled) ColocarCamara();
+    }
+
     // ---------- Gasolina ----------
 
     // Cuántas unidades de gasolina puedes comprar ahora: las que faltan, o las que te dé el dinero
@@ -268,26 +348,24 @@ public class TiendaModo : MonoBehaviour
     // Se llama al abrir y cada vez que cambia el dinero o la gasolina
     private void ActualizarGasolina()
     {
-        _textoGasolina.text = "GASOLINA  " + Mathf.RoundToInt(_gasolina.Actual) + " / " + Mathf.RoundToInt(_gasolina.Capacidad);
+        float nivel = _gasolina.Nivel01;
+
+        // Mismos colores que bajo el velocímetro
+        Color color = _gasolina.EnReserva
+            ? UiMinima.Rojo
+            : Color.Lerp(UiMinima.Ambar, UiMinima.Claro, Mathf.InverseLerp(0.2f, 0.5f, nivel));
+        _lineaGasolina.rectTransform.anchorMax = new Vector2(nivel, 1f);
+        _lineaGasolina.color = color;
+        _iconoGasolina.color = color;
+        _textoGasolina.text = Mathf.CeilToInt(nivel * 100f) + "%";
 
         float falta = _gasolina.Capacidad - _gasolina.Actual;
         int unidades = UnidadesComprables();
+        _botonGasolina.interactable = unidades > 0;
 
-        if (falta < 0.5f)
-        {
-            _etiquetaGasolina.text = "DEPÓSITO LLENO";
-            _botonGasolina.interactable = false;
-        }
-        else if (unidades <= 0)
-        {
-            _etiquetaGasolina.text = "SIN DINERO";
-            _botonGasolina.interactable = false;
-        }
-        else
-        {
-            _etiquetaGasolina.text = "LLENAR  -" + (unidades * _precioGasolina) + Moneda;
-            _botonGasolina.interactable = true;
-        }
+        if (falta < 0.5f) _etiquetaGasolina.text = "depósito lleno";
+        else if (unidades <= 0) _etiquetaGasolina.text = "sin dinero para gasolina";
+        else _etiquetaGasolina.text = "llenar  -" + (unidades * _precioGasolina) + UiMinima.Moneda;
     }
 
     private void ComprarGasolina()
@@ -302,117 +380,138 @@ public class TiendaModo : MonoBehaviour
         }
     }
 
-    // ---------- Mostrador ----------
+    // ---------- Taller ----------
 
-    private void ActivarBotones(bool activos)
+    // Se llama al abrir, al cambiar el stock y al entrar o salir un coche del taller
+    private void ActualizarTaller()
     {
-        _botonesActivos = activos;
-        _botonAceptar.interactable = activos;
-        _botonRechazar.interactable = activos;
-        _botonMenos.interactable = activos;
-        _botonMas.interactable = activos;
-        RefrescarSelector();   // decide si "PEDIR MÁS" está activo y escribe el precio
+        bool hay = _taller != null && _taller.HayEncargo;
+        _grupoTaller.SetActive(hay);
+        if (!hay) return;
+
+        bool puede = _taller.PuedeArreglar();
+        _textoTaller.text = _taller.Detalle();
+        _textoTaller.color = puede ? UiMinima.Verde : UiMinima.Claro;
+        _botonTaller.interactable = puede;
+        _etiquetaTaller.text = puede ? "arreglar por " + _taller.Pago() + UiMinima.Moneda : "te faltan piezas  ·  " + _taller.Pago() + UiMinima.Moneda;
     }
 
-    private void ProponerPrecio()
+    private void ArreglarCoche()
     {
-        _mostrador.Proponer(_precioElegido);
+        if (_taller == null || !_taller.PuedeArreglar()) return;
+        _taller.Arreglar();
+
+        // Si has gastado lo que quería el cliente, pide otra cosa (no cuenta como cliente perdido)
+        if (_hayTrato && _tienda.Cantidad(_peticion.Material) < _peticion.Cantidad) _mostrador.Siguiente();
     }
 
-    // Las flechas: suben o bajan el precio un paso, sin salirse de lo que permite el mostrador
-    private void CambiarPrecio(int direccion)
-    {
-        int nuevo = _precioElegido + direccion * _mostrador.PasoPrecio;
-        _precioElegido = Mathf.Clamp(nuevo, _mostrador.PrecioMinimo, _mostrador.PrecioMaximo);
-        RefrescarSelector();
-    }
-
-    // Un precio igual a lo que ya ofrece no es pedir más, así que ese botón se apaga
-    private void RefrescarSelector()
-    {
-        _textoSelector.text = _botonesActivos ? "PIDES:  " + _precioElegido + Moneda : "";
-        _botonPedir.interactable = _botonesActivos && _precioElegido > _mostrador.PrecioMinimo;
-    }
-
-    // Se propone ya un paso por encima de lo que ofrece
-    private void PrecioInicialDelSelector()
-    {
-        _precioElegido = Mathf.Min(_mostrador.PrecioMinimo + _mostrador.PasoPrecio, _mostrador.PrecioMaximo);
-    }
+    // ---------- Trato ----------
 
     private void LimpiarMostrador()
     {
+        _hayTrato = false;
         _grupoCliente.SetActive(false);
         _textoRestantes.text = "";
-        _textoQuiere.text = "";
-        _textoOfrece.text = "";
-        _textoMercado.text = "";
-        _textoResultado.text = "";
-        _textoCaja.text = "-";
-        ActivarBotones(false);
+        _textoSinClientes.text = "";
     }
 
     private void AlLlegarCliente(Peticion p)
     {
-        // El retrato del cliente. Si no hay arte para ese tipo, se usan dos círculos del color del tipo
+        // Si no hay retrato para ese tipo, un círculo de su color
         Sprite retrato = SpriteCliente(p.Perfil.Nombre);
-        _imagenCliente.gameObject.SetActive(retrato != null);
-        _imagenCuerpo.gameObject.SetActive(retrato == null);
-        _imagenCabeza.gameObject.SetActive(retrato == null);
-        if (retrato != null) _imagenCliente.sprite = retrato;
+        _imagenCliente.sprite = retrato != null ? retrato : HudSprites.Disco;
+        _colorRetrato = retrato != null ? Color.white : p.Perfil.Color;
 
-        _imagenCuerpo.color = p.Perfil.Color;
-        _imagenCabeza.color = Color.Lerp(p.Perfil.Color, Color.white, 0.55f);
-        _textoTipo.text = p.Perfil.Nombre.ToUpper();
+        _textoTipo.text = p.Perfil.Nombre.ToLower();
         _textoFrase.text = "\"" + p.Frase + "\"";
+        _textoQuiere.text = p.Material.Nombre.ToLower() + "  x" + p.Cantidad;
+        _textoRestantes.text = _mostrador.ClientesRestantes > 1
+            ? "quedan " + _mostrador.ClientesRestantes + " clientes"
+            : "último cliente";
+        _textoSinClientes.text = "";
         _grupoCliente.SetActive(true);
 
         if (_efectoRetrato != null) { StopCoroutine(_efectoRetrato); _efectoRetrato = null; }
         RestaurarRetrato();
 
-        _textoRestantes.text = "Clientes que quedan:  " + _mostrador.ClientesRestantes;
-        _textoQuiere.text = "Quiere:  " + p.Material.Nombre + "  x" + p.Cantidad;
-        _textoMercado.text = "Precio habitual:  " + p.Material.ValorBase + Moneda + " por unidad";
-        _textoResultado.text = "";
-        MostrarOferta(p);
-
-        PrecioInicialDelSelector();
-        ActivarBotones(true);
+        _hayTrato = true;
+        PonerOferta(p);
     }
 
-    // El cliente ha aceptado pagar más: actualizamos el precio y dejamos que el jugador decida
+    // El cliente ha aceptado pagar más: el selector se queda en ese precio y la acción vuelve a ser vender
     private void AlCambiarPrecio(Peticion p)
     {
-        MostrarOferta(p);
-        _textoResultado.text = "Vale, acepta pagar más...";
-        _textoResultado.color = _colorTextoClaro;
-        PrecioInicialDelSelector();
-        RefrescarSelector();
+        PonerOferta(p);
     }
 
-    private void MostrarOferta(Peticion p)
+    private void PonerOferta(Peticion p)
     {
-        _textoOfrece.text = "Ofrece:  " + p.PrecioUnidad + Moneda + " por unidad";
-        _textoCaja.text = p.Total + Moneda;
+        _peticion = p;
+        _precioElegido = p.PrecioUnidad;
+        RefrescarTrato();
+    }
+
+    // Las flechas: suben o bajan el precio un paso, sin salirse de lo que permite el mostrador
+    private void CambiarPrecio(int direccion)
+    {
+        if (!_hayTrato) return;
+        int nuevo = _precioElegido + direccion * _mostrador.PasoPrecio;
+        _precioElegido = Mathf.Clamp(nuevo, _mostrador.PrecioMinimo, _mostrador.PrecioMaximo);
+        RefrescarTrato();
+    }
+
+    private void RefrescarTrato()
+    {
+        bool pideMas = _hayTrato && _precioElegido > _peticion.PrecioUnidad;
+
+        _textoPrecio.text = _precioElegido + UiMinima.Moneda;
+        _textoPrecio.color = pideMas ? UiMinima.Ambar : UiMinima.Claro;
+        _textoDetalle.text = "ofrece " + _peticion.PrecioUnidad + UiMinima.Moneda
+                             + "  ·  habitual " + _peticion.Material.ValorBase + UiMinima.Moneda;
+        _etiquetaPrincipal.text = pideMas
+            ? "pedir " + _precioElegido + UiMinima.Moneda
+            : "vender por " + _peticion.Total + UiMinima.Moneda;
+
+        _botonMenos.interactable = pideMas;
+        _botonMas.interactable = _hayTrato && _precioElegido < _mostrador.PrecioMaximo;
+        _acciones.SetActive(_hayTrato);
+        if (_hayTrato) _textoResultado.text = "";
+    }
+
+    // Un solo botón: si el precio es el que ofrece, vende; si es más alto, se lo pide
+    private void AccionPrincipal()
+    {
+        if (!_hayTrato || Time.unscaledTime < _ignorarHasta) return;
+
+        if (_precioElegido > _peticion.PrecioUnidad)
+        {
+            _ignorarHasta = Time.unscaledTime + EsperaTrasPedir;
+            _mostrador.Proponer(_precioElegido);
+        }
+        else
+        {
+            _mostrador.Aceptar();
+        }
     }
 
     private void AlAtender(ResultadoAtencion resultado, int dinero)
     {
-        ActivarBotones(false);
+        _hayTrato = false;
+        RefrescarTrato();
 
         switch (resultado)
         {
             case ResultadoAtencion.Vendido:
-                _textoResultado.text = "VENDIDO   +" + dinero + Moneda;
-                _textoResultado.color = _colorExito;
+                _textoResultado.text = "vendido  +" + dinero + UiMinima.Moneda;
+                _textoResultado.color = UiMinima.Verde;
                 break;
             case ResultadoAtencion.SeMarcha:
-                _textoResultado.text = "SE HA MARCHADO, TE HAS PASADO";
-                _textoResultado.color = _colorFallo;
+                _textoResultado.text = "se ha marchado, te has pasado";
+                _textoResultado.color = UiMinima.Rojo;
                 break;
             default:
-                _textoResultado.text = "RECHAZADO";
-                _textoResultado.color = _colorFallo;
+                _textoResultado.text = "rechazado";
+                _textoResultado.color = UiMinima.Tenue;
                 break;
         }
 
@@ -430,9 +529,12 @@ public class TiendaModo : MonoBehaviour
     private void AlTerminarTarde()
     {
         LimpiarMostrador();
-        _textoResultado.text = "No quedan más clientes por hoy.";
-        _textoResultado.color = _colorTextoClaro;
+        _textoSinClientes.text = _mostrador.ClientesRestantes > 0
+            ? "no te queda nada que vender"
+            : "no quedan más clientes por hoy";
     }
+
+    // ---------- Retrato ----------
 
     // El cliente reacciona a tu propuesta: cambia lo que dice y se mueve un poco
     private void AlReaccionarCliente(ReaccionCliente reaccion, string frase)
@@ -440,6 +542,7 @@ public class TiendaModo : MonoBehaviour
         if (!string.IsNullOrEmpty(frase)) _textoFrase.text = "\"" + frase + "\"";
 
         if (_efectoRetrato != null) StopCoroutine(_efectoRetrato);
+        RestaurarRetrato();
         _efectoRetrato = StartCoroutine(EfectoReaccion(reaccion));
     }
 
@@ -466,7 +569,7 @@ public class TiendaModo : MonoBehaviour
                     break;
                 default:   // Molesto y SeVa
                     rt.anchoredPosition = _posRetrato + new Vector2(Mathf.Sin(k * 40f) * 10f * resto, 0f);
-                    _imagenCliente.color = Color.Lerp(new Color(1f, 0.45f, 0.4f), Color.white, k);
+                    _imagenCliente.color = Color.Lerp(new Color(1f, 0.45f, 0.4f), _colorRetrato, k);
                     break;
             }
             yield return null;
@@ -483,78 +586,66 @@ public class TiendaModo : MonoBehaviour
         rt.anchoredPosition = _posRetrato;
         rt.localScale = Vector3.one;
         rt.localRotation = Quaternion.identity;
-        _imagenCliente.color = Color.white;
+        _imagenCliente.color = _colorRetrato;
     }
+
+    // El retrato de un tipo de cliente: Resources/UI_Tienda/Cliente_<Nombre>, sin tildes ni espacios (Tacaño -> Cliente_Tacano)
+    private Sprite SpriteCliente(string nombreTipo)
+    {
+        string clave = nombreTipo.Replace('ñ', 'n').Replace('Ñ', 'N').Replace(" ", "");
+
+        if (!_spritesCliente.TryGetValue(clave, out Sprite sprite))
+        {
+            sprite = Resources.Load<Sprite>("UI_Tienda/Cliente_" + clave);
+            _spritesCliente[clave] = sprite;   // también se guarda si es null, para no buscarlo cada vez
+        }
+        return sprite;
+    }
+
+    // ---------- Dinero y stock ----------
 
     // Se llama cada vez que cambia el dinero (y al abrir la tienda)
     private void AlCambiarDinero(int total, int cambio)
     {
-        _textoDinero.text = "DINERO:  " + total + Moneda;
+        _textoDinero.text = total + UiMinima.Moneda;
         ActualizarGasolina();   // el botón de gasolina depende del dinero
     }
-
-    // ---------- Lista de stock ----------
 
     // Se llama al abrir la tienda y cada vez que cambia el stock
     private void Redibujar()
     {
-        // 1. Borramos las filas antiguas
         for (int i = _contenedorFilas.childCount - 1; i >= 0; i--)
             Destroy(_contenedorFilas.GetChild(i).gameObject);
 
-        // 2. Una fila por material con unidades, sumando lo que vale todo
+        // Una fila por material con unidades, sumando lo que vale todo
         int fila = 0;
         int total = 0;
         foreach (KeyValuePair<MaterialChatarra, int> par in _tienda.Stock)
         {
             if (par.Value <= 0) continue;
-            CrearFila(par.Key, par.Value, fila);
-            total += par.Key.ValorBase * par.Value;
-            fila++;
+            int valor = par.Key.ValorBase * par.Value;
+            CrearFila(fila++, par.Key.Nombre.ToLower(), "x" + par.Value, valor, UiMinima.Claro);
+            total += valor;
         }
 
-        // 3. Si no hay nada, lo decimos
-        if (fila == 0)
-        {
-            Text vacio = CrearTexto("Vacio", _contenedorFilas, "Sin existencias", TamanoFila, TextAnchor.MiddleLeft);
-            vacio.color = new Color(1f, 1f, 1f, 0.5f);
-            ColocarFila(vacio.rectTransform, 0f, 300f, 0f);
-        }
+        ActualizarTaller();   // lo que se puede arreglar depende del stock
 
-        _textoTotal.text = "VALOR TOTAL:  " + total + Moneda;
+        if (fila == 0) CrearTextoFila("Vacio", "vacío", 0f, 300f, 0f, TextAnchor.MiddleLeft, UiMinima.Claro);
+        else CrearFila(fila, "total", "", total, UiMinima.Ambar);
     }
 
-    private void CrearFila(MaterialChatarra material, int cantidad, int indice)
+    private void CrearFila(int indice, string nombre, string cantidad, int valor, Color color)
     {
         float y = -indice * AlturaFila;
-        int subtotal = material.ValorBase * cantidad;
-
-        // Cuadradito del color del material
-        Image muestra = CrearImagen("Muestra", _contenedorFilas, material.Color);
-        RectTransform rm = muestra.rectTransform;
-        rm.anchorMin = rm.anchorMax = rm.pivot = new Vector2(0f, 1f);
-        rm.sizeDelta = new Vector2(24f, 24f);
-        rm.anchoredPosition = new Vector2(0f, y - 7f);
-
-        // Nombre y precio por unidad
-        Text nombre = CrearTexto("Nombre", _contenedorFilas, material.Nombre + "  (" + material.ValorBase + Moneda + ")", TamanoFila, TextAnchor.MiddleLeft);
-        ColocarFila(nombre.rectTransform, 34f, 195f, y);
-
-        // Cantidad
-        Text num = CrearTexto("Cantidad", _contenedorFilas, "x" + cantidad, TamanoFila, TextAnchor.MiddleRight);
-        ColocarFila(num.rectTransform, 229f, 50f, y);
-
-        // Lo que vale todo ese montón
-        Text valor = CrearTexto("Valor", _contenedorFilas, subtotal + Moneda, TamanoFila, TextAnchor.MiddleRight);
-        ColocarFila(valor.rectTransform, 279f, 151f, y);
+        CrearTextoFila("Nombre", nombre, 0f, 130f, y, TextAnchor.MiddleLeft, color);
+        CrearTextoFila("Cantidad", cantidad, 130f, 60f, y, TextAnchor.MiddleLeft, color);
+        CrearTextoFila("Valor", valor + UiMinima.Moneda, 190f, 100f, y, TextAnchor.MiddleRight, color);
     }
 
-    // Coloca un texto de una fila: x desde la izquierda, ancho y altura de la fila
-    private void ColocarFila(RectTransform rect, float x, float ancho, float y)
+    private void CrearTextoFila(string nombre, string contenido, float x, float ancho, float y, TextAnchor alineacion, Color color)
     {
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
-        rect.sizeDelta = new Vector2(ancho, AlturaFila);
-        rect.anchoredPosition = new Vector2(x, y);
+        Text texto = UiMinima.CrearTexto(nombre, _contenedorFilas, contenido, 26, alineacion, color, UiMinima.Fina);
+        UiMinima.Fijar(texto, new Vector2(0f, 1f), new Vector2(x, y), new Vector2(ancho, AlturaFila));
     }
 
     // ---------- EventSystem ----------
@@ -578,10 +669,13 @@ public class TiendaModo : MonoBehaviour
 
     // ---------- Construcción ----------
 
-    // Todas las posiciones son en píxeles de una pantalla de 1920x1080, contando desde el centro:
-    // x positivo = derecha, y positivo = arriba.
-    // Capas, de atrás hacia delante: mundo en vivo y cliente -> dibujo del interior (con el hueco
-    // de la ventana transparente) -> cartel, paneles, textos y botones
+    private static readonly Vector2 ArribaIzq = new Vector2(0f, 1f);
+    private static readonly Vector2 ArribaCentro = new Vector2(0.5f, 1f);
+    private static readonly Vector2 ArribaDer = new Vector2(1f, 1f);
+    private static readonly Vector2 AbajoIzq = new Vector2(0f, 0f);
+    private static readonly Vector2 AbajoDer = new Vector2(1f, 0f);
+
+    // Posiciones en píxeles de una pantalla de 1920x1080, medidas desde la esquina a la que va anclado cada elemento
     private void ConstruirInterfaz()
     {
         GameObject objetoCanvas = new GameObject("CanvasTiendaModo", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
@@ -594,430 +688,164 @@ public class TiendaModo : MonoBehaviour
         CanvasScaler escalador = objetoCanvas.GetComponent<CanvasScaler>();
         escalador.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         escalador.referenceResolution = new Vector2(1920f, 1080f);
-        // Expand: la tienda de 1920x1080 siempre cabe entera, sea cual sea la forma de la pantalla
+        // Expand: siempre hay al menos 1920x1080 de sitio, sea cual sea la forma de la pantalla
         escalador.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         _grupo = objetoCanvas.GetComponent<CanvasGroup>();
+        Transform raiz = objetoCanvas.transform;
 
-        // Telón: oscurece toda la pantalla, también los márgenes si no es 16:9
-        Image telon = CrearImagen("Telon", objetoCanvas.transform, _colorTelon);
-        telon.rectTransform.anchorMin = Vector2.zero;
-        telon.rectTransform.anchorMax = Vector2.one;
-        telon.rectTransform.offsetMin = Vector2.zero;
-        telon.rectTransform.offsetMax = Vector2.zero;
+        ConstruirDegradados(raiz);
+        ConstruirCabecera(raiz);
+        ConstruirCliente(raiz);
+        ConstruirTrato(_grupoCliente.transform);
+        ConstruirGasolina(raiz);
+        ConstruirTaller(raiz);
 
-        // La escena: un cuadro fijo de 1920x1080 en el centro, donde va todo lo demás
-        GameObject objetoEscena = new GameObject("Escena", typeof(RectTransform));
-        objetoEscena.transform.SetParent(telon.transform, false);
-        Colocar(objetoEscena.GetComponent<RectTransform>(), Vector2.zero, new Vector2(1920f, 1080f));
-        Transform raiz = objetoEscena.transform;
+        _textoSinClientes = UiMinima.CrearTexto("SinClientes", raiz, "", 34, TextAnchor.LowerLeft, UiMinima.Claro, UiMinima.Gruesa);
+        UiMinima.Fijar(_textoSinClientes, AbajoIzq, new Vector2(Margen, 130f), new Vector2(800f, 50f));
 
-        ConstruirPaisaje(raiz);     // detrás: el mundo y el cliente
-        ConstruirInterior(raiz);    // encima: la tienda por dentro, con la ventana transparente
-        ConstruirCartel(raiz);
-        ConstruirCartera(raiz);
-        ConstruirStock(raiz);
-        ConstruirCaja(raiz);
-        ConstruirInformacion(raiz);
-        ConstruirBotones(raiz);
-        ConstruirSelector(raiz);
+        Button volver = UiMinima.CrearBoton("BotonVolver", raiz, "volver a conducir", 32, TextAnchor.MiddleRight, Cerrar);
+        UiMinima.Fijar(volver, AbajoDer, new Vector2(-Margen, 32f), Vector2.zero);
+        UiMinima.AjustarAlTexto(volver);
+
+        _telon = UiMinima.CrearImagen("Telon", raiz, Color.black);
+        UiMinima.Estirar(_telon);
     }
 
-    // El dibujo de la tienda por dentro: ocupa toda la pantalla y tiene el hueco de la ventana transparente
-    private void ConstruirInterior(Transform raiz)
+    // Oscurecen el mundo solo donde hay texto
+    private void ConstruirDegradados(Transform raiz)
     {
-        Sprite arte = Arte("Interior");
-        if (arte == null) return;   // sin arte se ve el telón oscuro alrededor de la ventana
+        Image abajo = UiMinima.CrearImagen("DegradadoAbajo", raiz, _colorDegradado, UiMinima.DegradadoAbajo);
+        RectTransform r = abajo.rectTransform;
+        r.anchorMin = Vector2.zero;
+        r.anchorMax = new Vector2(1f, 0.62f);
+        r.offsetMin = r.offsetMax = Vector2.zero;
 
-        Image interior = CrearImagen("Interior", raiz, Color.white, arte);
-        Colocar(interior.rectTransform, Vector2.zero, new Vector2(1920f, 1080f));
+        Color suave = _colorDegradado;
+        suave.a *= 0.7f;
+        Image izquierda = UiMinima.CrearImagen("DegradadoIzquierda", raiz, suave, UiMinima.DegradadoIzquierda);
+        r = izquierda.rectTransform;
+        r.anchorMin = Vector2.zero;
+        r.anchorMax = new Vector2(0.42f, 1f);
+        r.offsetMin = r.offsetMax = Vector2.zero;
     }
 
-    // El cartel colgado de la pared (ya está dibujado en el interior): solo ponemos el texto
-    private void ConstruirCartel(Transform raiz)
+    private void ConstruirCabecera(Transform raiz)
     {
-        Text texto = CrearTexto("TextoCartel", raiz, "TIENDA", _tamanoTexto, TextAnchor.MiddleCenter);
-        texto.fontStyle = FontStyle.Normal;
-        texto.color = new Color(0.23f, 0.14f, 0.08f);
-        Colocar(texto.rectTransform, new Vector2(-588f, 357f), new Vector2(170f, 60f));
-        texto.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -3f);   // el cartel cuelga ligeramente torcido
+        Text titulo = UiMinima.CrearTexto("TituloStock", raiz, "stock", 22, TextAnchor.MiddleLeft, UiMinima.Tenue, UiMinima.Fina);
+        UiMinima.Fijar(titulo, ArribaIzq, new Vector2(Margen, -34f), new Vector2(290f, 30f));
+
+        _contenedorFilas = new GameObject("Filas", typeof(RectTransform)).GetComponent<RectTransform>();
+        _contenedorFilas.SetParent(raiz, false);
+        UiMinima.Fijar(_contenedorFilas, ArribaIzq, new Vector2(Margen, -68f), new Vector2(290f, 400f));
+
+        _textoRestantes = UiMinima.CrearTexto("Restantes", raiz, "", 24, TextAnchor.MiddleCenter, UiMinima.Tenue, UiMinima.Fina);
+        UiMinima.Fijar(_textoRestantes, ArribaCentro, new Vector2(0f, -34f), new Vector2(400f, 64f));
+
+        // En el mismo sitio y tamaño que al conducir
+        _textoDinero = UiMinima.CrearTexto("Dinero", raiz, "", 34, TextAnchor.MiddleRight, UiMinima.Claro, UiMinima.Gruesa);
+        UiMinima.Fijar(_textoDinero, ArribaDer, new Vector2(-Margen, -34f), new Vector2(260f, 64f));
     }
 
-    // Arriba, sobre la pizarra: el dinero
-    private void ConstruirCartera(Transform raiz)
+    private void ConstruirCliente(Transform raiz)
     {
-        Image caja = CrearImagen("Cartera", raiz, _colorPanel);
-        UsarSliced(caja, Arte("Panel"), 12f);
-        Colocar(caja.rectTransform, new Vector2(567f, 335f), new Vector2(420f, 64f));
-
-        _textoDinero = CrearTexto("Dinero", caja.transform, "", _tamanoTexto - 4, TextAnchor.MiddleCenter);
-        Colocar(_textoDinero.rectTransform, Vector2.zero, new Vector2(400f, 60f));
-    }
-
-    // Detrás del interior: el mundo en vivo (o un fondo de arena) visto por la ventana, y el cliente delante de él
-    private void ConstruirPaisaje(Transform raiz)
-    {
-        // Un poco más grande que el hueco, para que el marco tape los bordes
-        Vector2 tamanoVista = TamHueco + new Vector2(16f, 16f);
-
-        Sprite arteFondo = Arte("Fondo");
-
-        if (UsaMundo)
-        {
-            // El mundo en vivo: una imagen que muestra lo que ve la cámara extra
-            GameObject objetoVista = new GameObject("PaisajeMundo", typeof(RectTransform), typeof(RawImage));
-            objetoVista.transform.SetParent(raiz, false);
-
-            RawImage vista = objetoVista.GetComponent<RawImage>();
-            RenderTexture textura = _vista.Textura;
-            vista.texture = textura;
-            vista.raycastTarget = false;
-
-            // La textura no tiene la forma del hueco: recortamos lo que sobra por los lados (o por arriba y abajo)
-            float aspectoHueco = TamHueco.x / TamHueco.y;
-            float aspectoTextura = (float)textura.width / textura.height;
-            if (aspectoTextura > aspectoHueco)
-            {
-                float ancho = aspectoHueco / aspectoTextura;
-                vista.uvRect = new Rect((1f - ancho) * 0.5f, 0f, ancho, 1f);
-            }
-            else
-            {
-                float alto = aspectoTextura / aspectoHueco;
-                vista.uvRect = new Rect(0f, (1f - alto) * 0.5f, 1f, alto);
-            }
-
-            Colocar(vista.rectTransform, PosHueco, tamanoVista);
-        }
-        else if (arteFondo != null)
-        {
-            // Un dibujo fijo del desierto, visto por la ventana
-            Image fondo = CrearImagen("Fondo", raiz, Color.white, arteFondo);
-            Colocar(fondo.rectTransform, PosHueco, tamanoVista);
-        }
-        else
-        {
-            // Sin dibujo ni cámara: fondo de arena con una franja de suelo
-            Image arena = CrearImagen("Paisaje", raiz, _colorArena);
-            Colocar(arena.rectTransform, PosHueco, tamanoVista);
-
-            Image suelo = CrearImagen("Suelo", raiz, _colorSuelo);
-            Colocar(suelo.rectTransform, new Vector2(PosHueco.x, PosHueco.y - TamHueco.y * 0.3f), new Vector2(tamanoVista.x, TamHueco.y * 0.4f));
-        }
-
-        // Todo lo del cliente va en un grupo para mostrarlo y ocultarlo de golpe
+        // Todo lo del cliente y su trato va en un grupo para mostrarlo y ocultarlo de golpe
         _grupoCliente = new GameObject("Cliente", typeof(RectTransform));
         _grupoCliente.transform.SetParent(raiz, false);
-        RectTransform rg = _grupoCliente.GetComponent<RectTransform>();
-        rg.anchorMin = rg.anchorMax = rg.pivot = new Vector2(0.5f, 0.5f);
-        rg.anchoredPosition = Vector2.zero;
-        rg.sizeDelta = Vector2.zero;
+        UiMinima.Estirar(_grupoCliente.transform);
 
-        // El cliente está fuera, de pie junto al borde de abajo de la ventana
-        float suelo0 = PosHueco.y - TamHueco.y * 0.5f;   // y del borde de abajo del hueco
-        float xCliente = PosHueco.x - 180f;
-
-        // Retrato dibujado
-        _imagenCliente = CrearImagen("Retrato", rg, Color.white);
+        _imagenCliente = UiMinima.CrearImagen("Retrato", _grupoCliente.transform, Color.white);
         _imagenCliente.preserveAspect = true;
-        Colocar(_imagenCliente.rectTransform, new Vector2(xCliente, suelo0 + 165f), new Vector2(300f, 330f));
-        _posRetrato = _imagenCliente.rectTransform.anchoredPosition;
-        // Sin arte para un tipo de cliente: dos círculos del color del tipo
-        _imagenCuerpo = CrearImagen("Cuerpo", rg, Color.gray, _spriteCirculo);
-        Colocar(_imagenCuerpo.rectTransform, new Vector2(xCliente, suelo0 + 80f), new Vector2(240f, 150f));
+        UiMinima.Fijar(_imagenCliente, AbajoIzq, Vector2.zero, new Vector2(320f, 360f));
+        _imagenCliente.rectTransform.pivot = new Vector2(0.5f, 0.5f);   // gira y crece desde el centro
+        _posRetrato = new Vector2(Margen + 175f, 360f);
+        _imagenCliente.rectTransform.anchoredPosition = _posRetrato;
 
-        _imagenCabeza = CrearImagen("Cabeza", rg, Color.white, _spriteCirculo);
-        Colocar(_imagenCabeza.rectTransform, new Vector2(xCliente, suelo0 + 190f), new Vector2(130f, 130f));
-
-        // El nombre del tipo, sobre la ropa, con contorno para que se lea sobre cualquier color
-        _textoTipo = CrearTexto("Tipo", rg, "", _tamanoTexto - 4, TextAnchor.MiddleCenter);
-        _textoTipo.fontStyle = FontStyle.Normal;
-        Colocar(_textoTipo.rectTransform, new Vector2(xCliente, suelo0 + 42f), new Vector2(300f, 50f));
-        Contorno(_textoTipo);
-
-        // Bocadillo: dentro de la ventana, con la cola apuntando hacia el cliente
-        Sprite arteBocadillo = Arte("Bocadillo");
-        Image bocadillo = CrearImagen("Bocadillo", rg, new Color(1f, 1f, 1f, 0.95f), _spriteCirculo);
-        Vector2 tamanoBocadillo = new Vector2(380f, 140f);
-        if (arteBocadillo != null)
-        {
-            UsarSprite(bocadillo, arteBocadillo);
-            tamanoBocadillo = new Vector2(380f, 380f * arteBocadillo.rect.height / arteBocadillo.rect.width);
-        }
-        Vector2 posBocadillo = new Vector2(PosHueco.x + 143f, suelo0 + 235f);
-        Colocar(bocadillo.rectTransform, posBocadillo, tamanoBocadillo);
-
-        _textoFrase = CrearTexto("Frase", rg, "", _tamanoTexto - 2, TextAnchor.MiddleCenter);
-        _textoFrase.color = new Color(0.20f, 0.12f, 0.07f);
-        _textoFrase.font = _fuenteDialogo;   // ya es cursiva de verdad
-        _textoFrase.fontStyle = FontStyle.Normal;
-        _textoFrase.resizeTextForBestFit = true;   // las frases largas se encogen para caber
-        _textoFrase.resizeTextMinSize = 16;
-        _textoFrase.resizeTextMaxSize = _tamanoTexto - 2;
-        Colocar(_textoFrase.rectTransform, posBocadillo + new Vector2(0f, 8f), new Vector2(330f, 90f));
+        _textoTipo = UiMinima.CrearTexto("Tipo", _grupoCliente.transform, "", 24, TextAnchor.MiddleCenter, UiMinima.Tenue, UiMinima.Fina);
+        UiMinima.Fijar(_textoTipo, AbajoIzq, new Vector2(Margen + 15f, 134f), new Vector2(320f, 34f));
     }
 
-    // A la derecha: el stock, sobre la pizarra de la pared
-    private void ConstruirStock(Transform raiz)
+    // A la derecha del retrato: lo que dice, lo que quiere, el precio y las acciones
+    private void ConstruirTrato(Transform raiz)
     {
-        Image panel = CrearImagen("PanelStock", raiz, _colorPanel);
-        UsarSliced(panel, Arte("Panel"), 20f);
-        Colocar(panel.rectTransform, new Vector2(567f, 125f), new Vector2(490f, 330f));
+        _textoFrase = UiMinima.CrearTexto("Frase", raiz, "", 30, TextAnchor.LowerLeft, UiMinima.Claro, UiMinima.Fina);
+        _textoFrase.horizontalOverflow = HorizontalWrapMode.Wrap;   // las frases largas pasan a otra línea, hacia arriba
+        UiMinima.Fijar(_textoFrase, AbajoIzq, new Vector2(XTrato, 440f), new Vector2(760f, 90f));
 
-        Text cabecera = CrearTexto("CabeceraStock", panel.transform, "EN EXISTENCIAS", _tamanoTexto - 8, TextAnchor.MiddleCenter);
-        Colocar(cabecera.rectTransform, new Vector2(0f, 135f), new Vector2(430f, 36f));
+        _textoQuiere = UiMinima.CrearTexto("Quiere", raiz, "", 44, TextAnchor.MiddleLeft, UiMinima.Claro, UiMinima.Gruesa);
+        UiMinima.Fijar(_textoQuiere, AbajoIzq, new Vector2(XTrato, 366f), new Vector2(600f, 60f));
 
-        // Zona donde van las filas (anclada arriba para que las filas bajen)
-        GameObject filas = new GameObject("Filas", typeof(RectTransform));
-        filas.transform.SetParent(panel.transform, false);
-        _contenedorFilas = filas.GetComponent<RectTransform>();
-        _contenedorFilas.anchorMin = _contenedorFilas.anchorMax = _contenedorFilas.pivot = new Vector2(0.5f, 1f);
-        _contenedorFilas.sizeDelta = new Vector2(430f, 214f);
-        _contenedorFilas.anchoredPosition = new Vector2(0f, -58f);
+        // Selector: las flechas no se mueven aunque cambie el número de cifras
+        _botonMenos = UiMinima.CrearBoton("Menos", raiz, "‹", 64, TextAnchor.MiddleCenter, () => CambiarPrecio(-1));
+        UiMinima.Fijar(_botonMenos, AbajoIzq, new Vector2(XTrato - 14f, 262f), new Vector2(56f, 84f));
 
-        _textoTotal = CrearTexto("Total", panel.transform, "", _tamanoTexto - 10, TextAnchor.MiddleCenter);
-        _textoTotal.color = new Color(0.94f, 0.54f, 0.29f);   // naranja claro
-        Colocar(_textoTotal.rectTransform, new Vector2(0f, -140f), new Vector2(430f, 36f));
+        _textoPrecio = UiMinima.CrearTexto("Precio", raiz, "", 64, TextAnchor.MiddleCenter, UiMinima.Claro, UiMinima.Gruesa);
+        UiMinima.Fijar(_textoPrecio, AbajoIzq, new Vector2(XTrato + 42f, 262f), new Vector2(220f, 84f));
+
+        _botonMas = UiMinima.CrearBoton("Mas", raiz, "›", 64, TextAnchor.MiddleCenter, () => CambiarPrecio(1));
+        UiMinima.Fijar(_botonMas, AbajoIzq, new Vector2(XTrato + 262f, 262f), new Vector2(56f, 84f));
+
+        _textoDetalle = UiMinima.CrearTexto("Detalle", raiz, "", 24, TextAnchor.MiddleLeft, UiMinima.Tenue, UiMinima.Fina);
+        UiMinima.Fijar(_textoDetalle, AbajoIzq, new Vector2(XTrato + 344f, 262f), new Vector2(500f, 84f));
+
+        // Acciones en fila: "rechazar" se coloca según lo que ocupe la principal
+        _acciones = new GameObject("Acciones", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        _acciones.transform.SetParent(raiz, false);
+        UiMinima.Fijar(_acciones.transform, AbajoIzq, new Vector2(XTrato, 186f), new Vector2(900f, 50f));
+
+        HorizontalLayoutGroup fila = _acciones.GetComponent<HorizontalLayoutGroup>();
+        fila.spacing = 64f;
+        fila.childAlignment = TextAnchor.MiddleLeft;
+        fila.childControlWidth = fila.childControlHeight = true;
+        fila.childForceExpandWidth = fila.childForceExpandHeight = false;
+
+        Button principal = UiMinima.CrearBoton("Principal", _acciones.transform, "", 34, TextAnchor.MiddleLeft, AccionPrincipal);
+        _etiquetaPrincipal = principal.GetComponent<Text>();
+        UiMinima.Subrayar(principal);
+
+        UiMinima.CrearBoton("Rechazar", _acciones.transform, "rechazar", 34, TextAnchor.MiddleLeft, _mostrador.Rechazar);
+
+        // El resultado sale donde estaban las acciones
+        _textoResultado = UiMinima.CrearTexto("Resultado", raiz, "", 34, TextAnchor.MiddleLeft, UiMinima.Claro, UiMinima.Gruesa);
+        UiMinima.Fijar(_textoResultado, AbajoIzq, new Vector2(XTrato, 186f), new Vector2(900f, 50f));
     }
 
-    // Abajo a la izquierda, sobre el mostrador: la caja registradora, con el total del trato
-    private void ConstruirCaja(Transform raiz)
+    private void ConstruirTaller(Transform raiz)
     {
-        Image caja = CrearImagen("CajaRegistradora", raiz, _colorPanel);
-        Sprite arte = Arte("Caja");
-        Vector2 posicion = new Vector2(-440f, -265f);
+        _grupoTaller = new GameObject("Taller", typeof(RectTransform));
+        _grupoTaller.transform.SetParent(raiz, false);
+        UiMinima.Estirar(_grupoTaller.transform);
 
-        if (arte != null)
-        {
-            // La caja dibujada: el total sale en la pantallita oscura de arriba
-            UsarSprite(caja, arte);
-            float alto = 270f;
-            Vector2 tamano = new Vector2(alto * arte.rect.width / arte.rect.height, alto);
-            Colocar(caja.rectTransform, posicion, tamano);
+        Text titulo = UiMinima.CrearTexto("Titulo", _grupoTaller.transform, "en el taller", 22, TextAnchor.MiddleRight, UiMinima.Tenue, UiMinima.Fina);
+        UiMinima.Fijar(titulo, AbajoDer, new Vector2(-Margen, 222f), new Vector2(400f, 30f));
 
-            _textoCaja = CrearTexto("TotalCaja", caja.transform, "-", 26, TextAnchor.MiddleCenter);
-            _textoCaja.fontStyle = FontStyle.Normal;
-            _textoCaja.color = new Color(0.94f, 0.66f, 0.29f);
-            _textoCaja.resizeTextForBestFit = true;   // el número se encoge si no cabe en la pantallita
-            _textoCaja.resizeTextMinSize = 10;
-            _textoCaja.resizeTextMaxSize = 26;
-            Colocar(_textoCaja.rectTransform, new Vector2(tamano.x * -0.02f, tamano.y * 0.262f), new Vector2(tamano.x * 0.46f, tamano.y * 0.08f));
-            return;
-        }
+        _textoTaller = UiMinima.CrearTexto("Piezas", _grupoTaller.transform, "", 28, TextAnchor.MiddleRight, UiMinima.Claro, UiMinima.Gruesa);
+        UiMinima.Fijar(_textoTaller, AbajoDer, new Vector2(-Margen, 178f), new Vector2(600f, 40f));
 
-        // Sin arte: panel oscuro con el total en grande
-        Colocar(caja.rectTransform, posicion, new Vector2(260f, 260f));
-
-        Text etiqueta = CrearTexto("EtiquetaCaja", caja.transform, "TOTAL DEL TRATO", _tamanoTexto - 12, TextAnchor.MiddleCenter);
-        etiqueta.color = new Color(1f, 1f, 1f, 0.6f);
-        Colocar(etiqueta.rectTransform, new Vector2(0f, 95f), new Vector2(240f, 40f));
-
-        _textoCaja = CrearTexto("TotalCaja", caja.transform, "-", 48, TextAnchor.MiddleCenter);
-        _textoCaja.fontStyle = FontStyle.Normal;
-        _textoCaja.color = new Color(0.94f, 0.54f, 0.29f);
-        Colocar(_textoCaja.rectTransform, Vector2.zero, new Vector2(240f, 90f));
+        _botonTaller = UiMinima.CrearBoton("BotonArreglar", _grupoTaller.transform, "", 30, TextAnchor.MiddleRight, ArreglarCoche);
+        _etiquetaTaller = _botonTaller.GetComponent<Text>();
+        UiMinima.Fijar(_botonTaller, AbajoDer, new Vector2(-Margen, 126f), Vector2.zero);
+        UiMinima.AjustarAlTexto(_botonTaller);
+        _grupoTaller.SetActive(false);
     }
 
-    // Sobre la madera: cuántos clientes quedan, qué quiere el cliente, qué ofrece y cómo ha acabado
-    private void ConstruirInformacion(Transform raiz)
+    // Mismo surtidor y misma línea que bajo el velocímetro
+    private void ConstruirGasolina(Transform raiz)
     {
-        // En el alféizar de la ventana
-        _textoRestantes = CrearTexto("Restantes", raiz, "", _tamanoTexto - 10, TextAnchor.MiddleCenter);
-        _textoRestantes.color = _colorTextoClaro;
-        Colocar(_textoRestantes.rectTransform, new Vector2(-110f, -159f), new Vector2(380f, 36f));
-        Contorno(_textoRestantes);
+        Image fondo = UiMinima.CrearImagen("LineaGasolina", raiz, new Color(1f, 1f, 1f, 0.18f));
+        UiMinima.Fijar(fondo, AbajoIzq, new Vector2(Margen, 36f), new Vector2(AnchoLineaGas, 5f));
+        _lineaGasolina = UiMinima.CrearImagen("Relleno", fondo.transform, UiMinima.Claro);
+        UiMinima.Estirar(_lineaGasolina);
 
-        // En la pared y el mostrador, entre la caja y los botones
-        _textoQuiere = CrearTexto("Quiere", raiz, "", _tamanoTexto + 4, TextAnchor.MiddleCenter);
-        _textoQuiere.color = _colorTextoClaro;
-        _textoQuiere.fontStyle = FontStyle.Normal;
-        Colocar(_textoQuiere.rectTransform, new Vector2(40f, -198f), new Vector2(700f, 56f));
-        Contorno(_textoQuiere);
+        _iconoGasolina = UiMinima.CrearImagen("IconoGasolina", raiz, UiMinima.Claro, HudSprites.Surtidor);
+        UiMinima.Fijar(_iconoGasolina, AbajoIzq, new Vector2(Margen, 47f), new Vector2(28f, 28f));
 
-        _textoOfrece = CrearTexto("Ofrece", raiz, "", _tamanoTexto, TextAnchor.MiddleCenter);
-        _textoOfrece.color = _colorOferta;
-        Colocar(_textoOfrece.rectTransform, new Vector2(40f, -246f), new Vector2(700f, 50f));
-        Contorno(_textoOfrece);
+        _textoGasolina = UiMinima.CrearTexto("Porcentaje", raiz, "", 20, TextAnchor.MiddleLeft, UiMinima.Tenue, UiMinima.Fina);
+        UiMinima.Fijar(_textoGasolina, AbajoIzq, new Vector2(Margen + 36f, 47f), new Vector2(80f, 28f));
 
-        _textoMercado = CrearTexto("Mercado", raiz, "", _tamanoTexto - 9, TextAnchor.MiddleCenter);
-        _textoMercado.color = new Color(_colorTextoClaro.r, _colorTextoClaro.g, _colorTextoClaro.b, 0.8f);
-        Colocar(_textoMercado.rectTransform, new Vector2(40f, -288f), new Vector2(700f, 36f));
-        Contorno(_textoMercado);
-
-        _textoResultado = CrearTexto("Resultado", raiz, "", _tamanoTexto + 2, TextAnchor.MiddleCenter);
-        _textoResultado.fontStyle = FontStyle.Normal;
-        Colocar(_textoResultado.rectTransform, new Vector2(40f, -328f), new Vector2(700f, 50f));
-        Contorno(_textoResultado);
-    }
-
-    // Fila de abajo, sobre el mostrador: gasolina a la izquierda, decisiones en el centro, volver a la derecha
-    private void ConstruirBotones(Transform raiz)
-    {
-        Vector2 tamano = new Vector2(340f, 80f);
-        _botonAceptar = CrearBoton("BotonAceptar", raiz, "ACEPTAR", _colorAceptar, new Vector2(-360f, -450f), tamano, _mostrador.Aceptar, Arte("Boton_Verde"));
-        _botonPedir = CrearBoton("BotonPedir", raiz, "PEDIR MÁS", _colorPedir, new Vector2(0f, -450f), tamano, ProponerPrecio, Arte("Boton_Ambar"));
-        _botonRechazar = CrearBoton("BotonRechazar", raiz, "RECHAZAR", _colorRechazar, new Vector2(360f, -450f), tamano, _mostrador.Rechazar, Arte("Boton_Rojo"));
-
-        CrearBoton("BotonVolver", raiz, "VOLVER A CONDUCIR", _colorBoton, new Vector2(735f, -450f), new Vector2(380f, 84f), Cerrar, Arte("Boton_Naranja"));
-
-        _textoGasolina = CrearTexto("Gasolina", raiz, "", _tamanoTexto - 10, TextAnchor.MiddleCenter);
-        _textoGasolina.color = _colorTextoClaro;
-        Colocar(_textoGasolina.rectTransform, new Vector2(-745f, -385f), new Vector2(280f, 40f));
-        Contorno(_textoGasolina);
-
-        _botonGasolina = CrearBoton("BotonGasolina", raiz, "", _colorAceptar, new Vector2(-745f, -450f), new Vector2(290f, 70f), ComprarGasolina, Arte("Boton_Verde"));
-        _etiquetaGasolina = _botonGasolina.GetComponentInChildren<Text>();
-        _etiquetaGasolina.fontSize = _tamanoTexto - 8;
-    }
-
-    // Encima de "PEDIR MÁS": dos flechas y el precio que vas a pedir
-    private void ConstruirSelector(Transform raiz)
-    {
-        Vector2 tamanoFlecha = new Vector2(70f, 56f);
-
-        _botonMenos = CrearBoton("FlechaIzquierda", raiz, "<", _colorBoton, new Vector2(-170f, -385f), tamanoFlecha, () => CambiarPrecio(-1), Arte("Boton_Naranja"));
-        _botonMas = CrearBoton("FlechaDerecha", raiz, ">", _colorBoton, new Vector2(170f, -385f), tamanoFlecha, () => CambiarPrecio(1), Arte("Boton_Naranja"));
-
-        _textoSelector = CrearTexto("Selector", raiz, "", _tamanoTexto, TextAnchor.MiddleCenter);
-        _textoSelector.color = _colorOferta;
-        Colocar(_textoSelector.rectTransform, new Vector2(0f, -385f), new Vector2(240f, 56f));
-        Contorno(_textoSelector);
-    }
-
-    private Button CrearBoton(string nombre, Transform padre, string texto, Color color, Vector2 posicion, Vector2 dimension, UnityEngine.Events.UnityAction accion, Sprite arte = null)
-    {
-        Image imagen = CrearImagen(nombre, padre, color);
-        UsarSprite(imagen, arte);   // con arte, el botón usa el dibujo; sin arte, el color plano
-        imagen.raycastTarget = true;   // el botón sí tiene que recibir el ratón
-        Colocar(imagen.rectTransform, posicion, dimension);
-
-        Button boton = imagen.gameObject.AddComponent<Button>();
-        boton.targetGraphic = imagen;
-        boton.onClick.AddListener(accion);
-
-        // Desactivado: gris oscuro y opaco, en vez del semitransparente de Unity
-        ColorBlock colores = boton.colors;
-        colores.disabledColor = new Color(0.55f, 0.55f, 0.55f, 1f);
-        boton.colors = colores;
-
-        Text etiqueta = CrearTexto("Texto", imagen.transform, texto, _tamanoTexto - 4, TextAnchor.MiddleCenter);
-        Colocar(etiqueta.rectTransform, Vector2.zero, dimension);
-        return boton;
-    }
-
-    // Un contorno oscuro alrededor del texto, para que se lea sobre madera y colores variados
-    private void Contorno(Text texto)
-    {
-        Outline contorno = texto.gameObject.AddComponent<Outline>();
-        contorno.effectColor = new Color(0f, 0f, 0f, 0.85f);
-        contorno.effectDistance = new Vector2(2f, -2f);
-    }
-
-    // ---------- Arte ----------
-
-    // Carga un sprite de Assets/Resources/UI_Tienda. Devuelve null si no existe: entonces se ve la versión de color plano
-    private Sprite Arte(string nombre)
-    {
-        return Resources.Load<Sprite>(CarpetaArte + nombre);
-    }
-
-    // El retrato de un tipo de cliente: Cliente_<Nombre>, sin tildes ni espacios (Tacaño -> Cliente_Tacano)
-    private Sprite SpriteCliente(string nombreTipo)
-    {
-        string clave = nombreTipo.Replace('ñ', 'n').Replace('Ñ', 'N').Replace(" ", "");
-
-        if (!_spritesCliente.TryGetValue(clave, out Sprite sprite))
-        {
-            sprite = Arte("Cliente_" + clave);
-            _spritesCliente[clave] = sprite;   // también se guarda si es null, para no buscarlo cada vez
-        }
-        return sprite;
-    }
-
-    // Pone el dibujo en una imagen. El color pasa a blanco para no teñirlo
-    private void UsarSprite(Image imagen, Sprite sprite)
-    {
-        if (sprite == null) return;
-        imagen.sprite = sprite;
-        imagen.color = Color.white;
-    }
-
-    // Igual, pero estirando solo el centro: el borde conserva su grosor. bordePantalla = grosor del borde en pantalla
-    private void UsarSliced(Image imagen, Sprite sprite, float bordePantalla)
-    {
-        if (sprite == null) return;
-
-        imagen.sprite = sprite;
-        imagen.color = Color.white;
-        imagen.type = Image.Type.Sliced;
-        imagen.fillCenter = true;
-
-        float bordeDibujo = Mathf.Max(sprite.border.x, 1f);
-        imagen.pixelsPerUnitMultiplier = Mathf.Max(1f, bordeDibujo / bordePantalla);
-    }
-
-    // Centro de la pantalla como referencia: posición y tamaño en píxeles de 1920x1080
-    private void Colocar(RectTransform rect, Vector2 posicion, Vector2 dimension)
-    {
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = posicion;
-        rect.sizeDelta = dimension;
-    }
-
-    private Image CrearImagen(string nombre, Transform padre, Color color, Sprite sprite = null)
-    {
-        GameObject objeto = new GameObject(nombre, typeof(RectTransform), typeof(Image));
-        objeto.transform.SetParent(padre, false);
-        Image imagen = objeto.GetComponent<Image>();
-        imagen.color = color;
-        imagen.sprite = sprite;
-        imagen.raycastTarget = false;
-        return imagen;
-    }
-
-    private Text CrearTexto(string nombre, Transform padre, string contenido, int tamano, TextAnchor alineacion)
-    {
-        GameObject objeto = new GameObject(nombre, typeof(RectTransform), typeof(Text));
-        objeto.transform.SetParent(padre, false);
-        Text texto = objeto.GetComponent<Text>();
-        texto.font = _fuente;
-        texto.fontSize = tamano;
-        texto.alignment = alineacion;
-        texto.color = Color.white;
-        texto.text = contenido;
-        texto.raycastTarget = false;
-        // Anton es muy alta: si la línea no cabe en la altura de la caja, Unity esconde el texto entero.
-        // Con Overflow se dibuja siempre, aunque se salga un poco de la caja
-        texto.verticalOverflow = VerticalWrapMode.Overflow;
-        return texto;
-    }
-
-    // Un círculo blanco dibujado por código: así no hace falta ningún sprite para los
-    // marcadores de cabeza y bocadillo, y funciona igual en la build
-    private Sprite CrearSpriteCirculo(int tamano)
-    {
-        Texture2D textura = new Texture2D(tamano, tamano, TextureFormat.RGBA32, false);
-        textura.filterMode = FilterMode.Bilinear;
-
-        float radio = tamano * 0.5f;
-        Color32[] pixeles = new Color32[tamano * tamano];
-
-        for (int y = 0; y < tamano; y++)
-        {
-            for (int x = 0; x < tamano; x++)
-            {
-                float dx = x + 0.5f - radio;
-                float dy = y + 0.5f - radio;
-                float distancia = Mathf.Sqrt(dx * dx + dy * dy);
-
-                // 1 dentro del círculo, 0 fuera, y un píxel de borde suave
-                float alfa = Mathf.Clamp01(radio - distancia);
-                pixeles[y * tamano + x] = new Color(1f, 1f, 1f, alfa);
-            }
-        }
-
-        textura.SetPixels32(pixeles);
-        textura.Apply();
-        return Sprite.Create(textura, new Rect(0f, 0f, tamano, tamano), new Vector2(0.5f, 0.5f), 100f);
+        _botonGasolina = UiMinima.CrearBoton("BotonGasolina", raiz, "", 26, TextAnchor.MiddleLeft, ComprarGasolina);
+        _etiquetaGasolina = _botonGasolina.GetComponent<Text>();
+        UiMinima.Fijar(_botonGasolina, AbajoIzq, new Vector2(Margen + AnchoLineaGas + 28f, 32f), Vector2.zero);
+        UiMinima.AjustarAlTexto(_botonGasolina);
     }
 }

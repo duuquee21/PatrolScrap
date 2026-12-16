@@ -153,24 +153,15 @@ MonoBehaviour:
   _cartera: {fileID: 0}
   _gasolina: {fileID: 0}
   _mostrador: {fileID: 0}
-  _vista: {fileID: 0}
   _precioGasolina: 2
-  _usarMundoEnVivo: 0
-  _colorTelon: {r: 0.08, g: 0.06, b: 0.05, a: 1}
-  _colorPanel: {r: 0.14, g: 0.11, b: 0.1, a: 0.92}
-  _colorArena: {r: 0.93, g: 0.8, b: 0.55, a: 1}
-  _colorSuelo: {r: 0.84, g: 0.66, b: 0.38, a: 1}
-  _colorBoton: {r: 0.69, g: 0.29, b: 0.08, a: 1}
-  _colorAceptar: {r: 0.2, g: 0.55, b: 0.3, a: 1}
-  _colorRechazar: {r: 0.65, g: 0.2, b: 0.18, a: 1}
-  _colorPedir: {r: 0.78, g: 0.55, b: 0.1, a: 1}
-  _colorTextoClaro: {r: 1, g: 0.94, b: 0.82, a: 1}
-  _colorOferta: {r: 0.97, g: 0.69, b: 0.31, a: 1}
-  _colorExito: {r: 0.5, g: 0.9, b: 0.45, a: 1}
-  _colorFallo: {r: 1, g: 0.45, b: 0.38, a: 1}
+  _distanciaCamara: 15
+  _alturaCamara: 4.5
+  _alturaMirada: 1.6
+  _puestoALaDerecha: 2.2
+  _fovCamara: 35
+  _colorDegradado: {r: 0.07, g: 0.05, b: 0.04, a: 0.8}
   _velocidadFundido: 3
   _pausaEntreClientes: 0.9
-  _tamanoTexto: 34
 --- !u!4 &39442797
 Transform:
   m_ObjectHideFlags: 0
@@ -404,6 +395,15 @@ MonoBehaviour:
   _pendienteMaxima: 40
   _proyectarSombras: 1
   _materialRocas: {fileID: 0}
+  _rompibles:
+  - Cactus
+  _rotura:
+    Trozos: 14
+    Fuerza: 4.5
+    Arrastre: 0.6
+    EscalaTrozos: 1.15
+    Vida: 3.5
+    FrenoCoche: 0.03
   _tipos:
   - _nombre: Roca grande
     _prefab: {fileID: 0}
@@ -984,6 +984,228 @@ MonoBehaviour:
   _fovMaximo: 40
   _fovExtraTurbo: 5
   _suavizadoFov: 4
+--- !u!1 &407875239
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 407875247}
+  - component: {fileID: 407875246}
+  - component: {fileID: 407875245}
+  - component: {fileID: 407875244}
+  - component: {fileID: 407875243}
+  - component: {fileID: 407875242}
+  - component: {fileID: 407875241}
+  - component: {fileID: 407875240}
+  m_Layer: 0
+  m_Name: SitiosInteres
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &407875240
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ecc537037855a1429157d90da3dd90a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SitiosInteres
+  _reparto:
+    Semilla: 7
+    SaltosDuna: 14
+    Canones: 6
+    Hitos: 12
+    Camellos: 7
+    Averiados: 7
+    Personas: 9
+    Separacion: 20
+    MargenBorde: 60
+    DistanciaBase: 60
+    CercaDeBase: 380
+  _persona: {fileID: 8461910350435516089, guid: 1641ef8e15b7adc41b1b577ec323fa1c, type: 3}
+  _cocheAveriado: {fileID: 0}
+  _camello: {fileID: 0}
+  _buitre: {fileID: 0}
+  _cofre: {fileID: 0}
+  _hitos:
+  - Nombre: Hito_Esqueleto
+    Prefab: {fileID: 0}
+    Descripcion: un esqueleto gigante
+  - Nombre: Hito_Avioneta
+    Prefab: {fileID: 0}
+    Descripcion: una avioneta estrellada
+  - Nombre: Hito_Arco
+    Prefab: {fileID: 0}
+    Descripcion: un arco de roca
+  - Nombre: Hito_Pozo
+    Prefab: {fileID: 5295950430243436726, guid: 5a2edab9b4122c74cb9729c1f9428fa6, type: 3}
+    Descripcion: un pozo
+  - Nombre: Hito_Obelisco
+    Prefab: {fileID: 4917445035914973081, guid: 14db5e0fceb97bc4f9054117649a5dcc, type: 3}
+    Descripcion: un obelisco
+  - Nombre: Hito_Cabeza
+    Prefab: {fileID: 789581491859882512, guid: c6f8ebf133d4a0847a9198ca1b57e399, type: 3}
+    Descripcion: una cabeza de piedra
+  _caja: {fileID: 1388679599403820485, guid: 74da22239c6ff194c941ebb2d35789c5, type: 3}
+  _prefabRecolectable: {fileID: 282775095568786725, guid: b19f6fa093ad2cc45947ad7a84a2664d, type: 3}
+  _piezas:
+  - {fileID: 11400000, guid: cca9dac953b453249b1869759986c823, type: 2}
+  - {fileID: 11400000, guid: 36c01467707c099498881b23d4fb561b, type: 2}
+  - {fileID: 11400000, guid: 43c5037f9731a3c4d9a45ebc5235ad66, type: 2}
+  - {fileID: 11400000, guid: e3964222b15b8d9489c3808252e1c419, type: 2}
+  - {fileID: 11400000, guid: bb297fd5bc2f1344c9e131ac31eb93df, type: 2}
+  - {fileID: 11400000, guid: 9cc15a36e13e3664198c34bcf0b7502e, type: 2}
+  - {fileID: 11400000, guid: c8c32161003439b46b9f2f5cf698ae50, type: 2}
+  - {fileID: 11400000, guid: f6aa6dea644532f4ea6342dad9aa4cd2, type: 2}
+  - {fileID: 11400000, guid: 0d3fe83a928dc29469ad67b962fefeee, type: 2}
+  _oro: {fileID: 11400000, guid: 3dda69a24f563ea45be40d7e5b83b5fe, type: 2}
+  _cajasPorHito: 3
+  _alcanceBrujula: 350
+  _distanciaActiva: 450
+--- !u!114 &407875241
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dad4277f7c346c146bd6a3d554178481, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GestorTornados
+  _cantidad: 3
+  _ajustes:
+    Velocidad: 7
+    Alcance: 28
+    Nucleo: 5
+    Atraccion: 7
+    Remolino: 6
+    Lanzamiento: 9
+    PiezasQueRoba: {x: 1, y: 3}
+    DistanciaBase: 130
+    Arena: {r: 0.86, g: 0.7, b: 0.46, a: 0.55}
+--- !u!114 &407875242
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18d8d0f0eb58c654f8d0bd4d9fa2268d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EncargosTaller
+  _multiplicadorPiezas: 1.5
+  _pagoRemolque: 30
+  _pagoPorMetro: 0.06
+  _pagoMaximoDistancia: 90
+  _plazas:
+  - {x: 6.2, y: 1.5}
+  - {x: -6.5, y: 1.5}
+  - {x: -10, y: 0}
+  - {x: 9.6, y: 0}
+  _separacionCoche: 4
+--- !u!114 &407875243
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddfd0ebf67e4c864b9d3534808ced8f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Remolque
+  _radio: 7.5
+  _segundosParado: 1.5
+  _teclaSoltar: 19
+  _largoCuerda: 2.6
+  _distanciaMinima: 1.1
+  _enganche: {x: 0, y: -0.1, z: -1.35}
+  _colorCuerda: {r: 0.45, g: 0.34, b: 0.22, a: 1}
+  _velocidadRemolcando: 0.8
+--- !u!114 &407875244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f0c200cd42b344d960650eefd28b14, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Pasajeros
+  _radio: 7
+  _segundosParado: 1.5
+  _pagoFijo: 20
+  _pagoPorMetro: 0.12
+  _golpeFuerte: 8
+  _descuentoPorGolpe: 0.1
+  _pagoMinimo: 0.5
+--- !u!114 &407875245
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38377469511189847b9181b91c859853, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapaTesoro
+  _enCoches: 0.25
+  _enCajas: 0.12
+  _enCactus: 0.02
+  _aseguradoTras: 8
+  _distanciaMinima: 250
+  _cantidadOro: {x: 2, y: 4}
+  _cantidadPiezas: {x: 4, y: 7}
+  _dinero: 60
+--- !u!114 &407875246
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5abdf24faee1b5243b772640262addb0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DetectorSalto
+  _distanciaMinima: 12
+  _tiempoMinimo: 0.6
+  _dineroPorMetro: 0.6
+  _multiplicadorCanon: 2
+--- !u!4 &407875247
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 407875239}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -2407,11 +2629,10 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1320815351}
-  - component: {fileID: 1320815350}
-  - component: {fileID: 1320815352}
   - component: {fileID: 1320815353}
   - component: {fileID: 1320815354}
   - component: {fileID: 1320815355}
+  - component: {fileID: 1320815356}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -2419,30 +2640,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1320815350
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1320815349}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 678d1e4b3a2e1c141bed5bdce1a6b3da, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InventarioUI
-  _inventario: {fileID: 731530668}
-  _margen: {x: 30, y: 30}
-  _anchoBarra: 360
-  _altoBarra: 28
-  _tamanoCasilla: 76
-  _separacion: 8
-  _colorFondo: {r: 0, g: 0, b: 0, a: 0.55}
-  _colorBarra: {r: 0.35, g: 0.8, b: 0.4, a: 1}
-  _colorBarraLlena: {r: 0.9, g: 0.3, b: 0.25, a: 1}
-  _tamanoTexto: 22
-  _fuerzaPulso: 0.3
-  _velocidadPulso: 4
 --- !u!4 &1320815351
 Transform:
   m_ObjectHideFlags: 0
@@ -2458,31 +2655,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1320815352
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1320815349}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c4e8f1e75f18e26429f9f2c05ea02926, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GasolinaUI
-  _gasolina: {fileID: 731530669}
-  _motor: {fileID: 731530663}
-  _margen: {x: 30, y: 30}
-  _ancho: 360
-  _alto: 30
-  _altoTurbo: 10
-  _tamanoTexto: 18
-  _colorFondo: {r: 0, g: 0, b: 0, a: 0.55}
-  _colorLleno: {r: 0.35, g: 0.8, b: 0.4, a: 1}
-  _colorMedio: {r: 0.95, g: 0.8, b: 0.2, a: 1}
-  _colorVacio: {r: 0.9, g: 0.3, b: 0.25, a: 1}
-  _colorTurbo: {r: 0.3, g: 0.7, b: 1, a: 1}
-  _velocidadParpadeo: 4
 --- !u!114 &1320815353
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2537,6 +2709,52 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45676631740084648a6e79d2be13e9f0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MostradorUI
+--- !u!114 &1320815356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1320815349}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03aa028e1dfc81240a1ac95b39d69b4b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HudConduccion
+  _estiloInicial: 4
+  _recordarElegido: 1
+  _teclaCambiar: 96
+  _cuerpo: {fileID: 731530660}
+  _gasolina: {fileID: 731530669}
+  _motor: {fileID: 731530663}
+  _inventario: {fileID: 731530668}
+  _velocidadTopeKmh: 120
+  _multiplicadorVelocidad: 1
+  _tamanoDial: 330
+  _unidad: KM/H
+  _suavizado: 14
+  _margen: {x: 36, y: 32}
+  _segundosVisible: 3.5
+  _umbralGasolina: 0.3
+  _colorAmbar: {r: 0.95, g: 0.62, b: 0.18, a: 1}
+  _colorCrema: {r: 0.96, g: 0.9, b: 0.78, a: 1}
+  _colorVerde: {r: 0.55, g: 0.78, b: 0.35, a: 1}
+  _colorRojo: {r: 0.92, g: 0.27, b: 0.18, a: 1}
+  _colorTurbo: {r: 0.35, g: 0.78, b: 0.98, a: 1}
+  _colorPista: {r: 0.22, g: 0.18, b: 0.15, a: 1}
+  _casillasPorFila: 5
+  _fuerzaPulso: 0.25
+  _velocidadPulso: 4
+  _colorClaro: {r: 0.98, g: 0.96, b: 0.92, a: 1}
+  _colorSombra: {r: 0, g: 0, b: 0, a: 0.35}
+  _anguloAviso: 20
+  _anguloPeligro: 32
+  _estilizarDinero: 1
+  _anchoBrujula: 560
+  _gradosBrujula: 180
+  _duracionAviso: 1.5
+  _separacionAviso: 2.4
+  _tamanoAviso: 30
 --- !u!1 &1335282628
 GameObject:
   m_ObjectHideFlags: 0
@@ -3322,3 +3540,4 @@ SceneRoots:
   - {fileID: 39442797}
   - {fileID: 328494852}
   - {fileID: 198711029}
+  - {fileID: 407875247}

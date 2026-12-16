@@ -80,6 +80,10 @@ public class DispersorEntorno : MonoBehaviour
     [Header("Rocas generadas")]
     [SerializeField] private Material _materialRocas;                // opcional: si se deja vacío se crea uno con el color de cada tipo
 
+    [Header("Se rompen al chocar")]
+    [SerializeField] private string[] _rompibles = { "Cactus" };     // los tipos cuyo nombre empiece así revientan al tocarlos el coche
+    [SerializeField] private AjustesRotura _rotura = new AjustesRotura();
+
     [Header("Tipos de decoración")]
     [SerializeField] private List<TipoDecoracion> _tipos = TiposPorDefecto();
 
@@ -146,6 +150,7 @@ public class DispersorEntorno : MonoBehaviour
 
             // ¿Hay hueco? Se mira antes del rayo porque es más barato
             if (!HayHueco(new Vector2(x, z), radio)) continue;
+            if (SitiosInteres.Instancia != null && SitiosInteres.Instancia.Ocupado(x, z, radio)) continue;   // nada encima de un salto o un hito
 
             // Colocamos sobre el suelo, y no en pendientes demasiado fuertes
             if (!Physics.Raycast(new Vector3(x, alturaRayo, z), Vector3.down, out RaycastHit golpe, largoRayo, _capaSuelo, QueryTriggerInteraction.Ignore)) continue;
@@ -294,11 +299,21 @@ public class DispersorEntorno : MonoBehaviour
         {
             GameObject objeto = Instantiate(tipo.Prefab, posicion, rotacion, _contenedor);
             objeto.transform.localScale = tipo.Prefab.transform.localScale * escala;
+            if (EsRompible(tipo)) objeto.AddComponent<CactusRompible>().Configurar(_rotura);
         }
         else
         {
             CrearRoca(tipo, posicion, rotacion, escala, azar);
         }
+    }
+
+    private bool EsRompible(TipoDecoracion tipo)
+    {
+        foreach (string nombre in _rompibles)
+        {
+            if (!string.IsNullOrEmpty(nombre) && tipo.Nombre.StartsWith(nombre, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     private void CrearRoca(TipoDecoracion tipo, Vector3 posicion, Quaternion rotacion, float escala, System.Random azar)

@@ -38,6 +38,12 @@ public class DineroUI : MonoBehaviour
     private float _tiempoVariacion;
     private bool _listo;
 
+    // Estilo mínimo (lo activa HudConduccion con el estilo Colina)
+    private bool _minimo;
+    private Color _colorTexto = Color.white;
+    private Color _colorFondoOriginal;
+    private Font _fuenteOriginal;
+
     private void Awake()
     {
         if (_cartera == null) _cartera = FindFirstObjectByType<Cartera>();
@@ -101,10 +107,11 @@ public class DineroUI : MonoBehaviour
             _pulso = Mathf.MoveTowards(_pulso, 0f, dt / _duracionPulso);
 
             _panel.localScale = Vector3.one * (1f + _fuerzaPulso * _pulso);
-            _textoDinero.color = Color.Lerp(Color.white, _colorPulso, _pulso);
+            _textoDinero.color = Color.Lerp(_colorTexto, _colorPulso, _pulso);
+            if (_minimo) _panel.localScale = Vector3.one * (1f + 0.08f * _pulso);
 
             Color fondoTenido = new Color(_colorPulso.r * 0.5f, _colorPulso.g * 0.5f, _colorPulso.b * 0.5f, 0.9f);
-            _fondo.color = Color.Lerp(_colorFondo, fondoTenido, _pulso);
+            if (!_minimo) _fondo.color = Color.Lerp(_colorFondo, fondoTenido, _pulso);
         }
 
         // 3) Variación flotante: sube y se desvanece
@@ -153,6 +160,60 @@ public class DineroUI : MonoBehaviour
     private void PintarNumero()
     {
         _textoDinero.text = Mathf.RoundToInt(_mostrado) + " " + _simbolo;
+    }
+
+    // Sin recuadro: cifra en letra redondeada arriba a la derecha, con sombra suave. activo = false lo deja como estaba.
+    public void EstiloMinimo(bool activo, Font fuente, Color colorTexto, Color colorSombra)
+    {
+        if (_panel == null || activo == _minimo) return;
+        _minimo = activo;
+
+        if (_fuenteOriginal == null)
+        {
+            _fuenteOriginal = _fuente;
+            _colorFondoOriginal = _colorFondo;
+        }
+
+        Vector2 ancla = activo ? new Vector2(1f, 1f) : new Vector2(0.5f, 1f);
+        _panel.anchorMin = ancla;
+        _panel.anchorMax = ancla;
+        _panel.pivot = ancla;
+        _panel.anchoredPosition = activo ? new Vector2(-48f, -34f) : new Vector2(0f, -_margenSuperior);
+        _panel.localScale = Vector3.one;
+
+        _fondo.color = activo ? new Color(0f, 0f, 0f, 0f) : _colorFondoOriginal;
+        _colorTexto = activo ? colorTexto : Color.white;
+        _textoDinero.color = _colorTexto;
+
+        Text[] textos = { _textoDinero, _textoVariacion };
+        foreach (Text t in textos)
+        {
+            t.font = activo && fuente != null ? fuente : _fuenteOriginal;
+
+            Outline contorno = t.GetComponent<Outline>();
+            if (contorno != null) contorno.enabled = !activo;
+
+            Shadow sombra = null;
+            foreach (Shadow sh in t.GetComponents<Shadow>())
+                if (!(sh is Outline)) sombra = sh;
+            if (sombra == null && activo) sombra = t.gameObject.AddComponent<Shadow>();
+            if (sombra != null)
+            {
+                sombra.enabled = activo;
+                sombra.effectColor = colorSombra;
+                sombra.effectDistance = new Vector2(1.5f, -2f);
+            }
+        }
+
+        _textoDinero.fontSize = activo ? 34 : _tamanoTexto;
+        _textoDinero.alignment = activo ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
+        _textoVariacion.fontSize = activo ? 22 : _tamanoTexto - 8;
+        _textoVariacion.alignment = activo ? TextAnchor.UpperRight : TextAnchor.UpperCenter;
+
+        Vector2 anclaVar = activo ? new Vector2(1f, 0f) : new Vector2(0.5f, 0f);
+        _rectVariacion.anchorMin = anclaVar;
+        _rectVariacion.anchorMax = anclaVar;
+        _rectVariacion.pivot = activo ? new Vector2(1f, 1f) : new Vector2(0.5f, 1f);
     }
 
     // ---------- Construcción ----------

@@ -102,6 +102,14 @@ public class VibracionMando : MonoBehaviour
         _ultimoGolpe = Time.time;
     }
 
+    // Para lo que se rompe sin choque físico (los cactus). intensidad de 0 a 1
+    public void Golpe(float intensidad)
+    {
+        if (Time.time - _ultimoGolpe < _tiempoEntreGolpes) return;
+        Pulso(Mathf.Lerp(0.2f, 1f, intensidad), Mathf.Lerp(0.2f, 0.9f, intensidad));
+        _ultimoGolpe = Time.time;
+    }
+
     private void Update()
     {
         Gamepad mando = Gamepad.current;
