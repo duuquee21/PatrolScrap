@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum IconoMapa { Base, Hito, Salto, Persona, Coche, Camello, Tornado }
+public enum IconoMapa { Base, Hito, Salto, Persona, Coche, Camello, Tornado, Cofre, Mapa, Ok, Maletero }
 
 // Algo que se ve en la brújula
 public class MarcaMapa
@@ -125,6 +125,30 @@ public static class MarcasMapa
                 bool cuello = Caja(x, y, 46f, 30f, 52f, 54f) || Caja(x, y, 38f, 28f, 52f, 35f) || Caja(x, y, 46f, 49f, 61f, 56f);
                 return cuerpo || patas || cuello;
 
+            case IconoMapa.Cofre:   // baúl con tapa curva y cerradura
+                bool baul = Caja(x, y, 8f, 8f, 56f, 31f);
+                bool tapa = y >= 34f && Elipse(x, y, 32f, 34f, 24f, 18f);
+                bool cerradura = Caja(x, y, 28.5f, 20f, 35.5f, 30f);
+                return (baul || tapa) && !cerradura;
+
+            case IconoMapa.Mapa:   // mapa plegado en tres, con una X en el centro
+                if (x < 6f || x > 58f) return false;
+                int pliegue = Math.Min(2, (int)((x - 6f) / 17.33f));
+                float enPliegue = (x - 6f - pliegue * 17.33f) / 17.33f;   // 0 a 1 dentro de cada parte
+                float caida = (pliegue % 2 == 0 ? enPliegue : 1f - enPliegue) * 6f;
+                bool hoja = y >= 10f + caida && y <= 52f + caida && enPliegue > 0.04f;
+                float mx = x - 32f, my = y - 34f;
+                bool cruz = Math.Abs(mx) < 7f && Math.Abs(my) < 7f && (Math.Abs(mx - my) < 2.6f || Math.Abs(mx + my) < 2.6f);
+                return hoja && !cruz;
+
+            case IconoMapa.Ok:   // visto bueno
+                return Segmento(x, y, 10f, 34f, 26f, 17f) < 5.5f || Segmento(x, y, 26f, 17f, 55f, 48f) < 5.5f;
+
+            case IconoMapa.Maletero:   // caja abierta, con la tapa levantada y algo dentro
+                bool paredes = Caja(x, y, 8f, 8f, 56f, 36f) && !Caja(x, y, 15f, 15f, 49f, 37f);
+                bool tapaAbierta = Segmento(x, y, 11.5f, 39f, 46f, 57f) < 3.5f;
+                return paredes || tapaAbierta || Circulo(x, y, 29f, 27f, 8f) || Caja(x, y, 37f, 15f, 45f, 30f);
+
             default:   // Tornado: franjas cada vez más estrechas
                 for (int i = 0; i < 5; i++)
                 {
@@ -137,6 +161,15 @@ public static class MarcasMapa
     }
 
     private static bool Circulo(float x, float y, float cx, float cy, float r) => Elipse(x, y, cx, cy, r, r);
+
+    // Distancia del punto al segmento
+    private static float Segmento(float x, float y, float ax, float ay, float bx, float by)
+    {
+        float dx = bx - ax, dy = by - ay;
+        float t = Math.Max(0f, Math.Min(1f, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+        float px = ax + dx * t - x, py = ay + dy * t - y;
+        return (float)Math.Sqrt(px * px + py * py);
+    }
 
     private static bool Elipse(float x, float y, float cx, float cy, float rx, float ry)
     {

@@ -68,9 +68,8 @@ public class ZonaBase : MonoBehaviour
     {
         _dentro = EstaDentro();
 
-        // Si estás dentro y la base ya cuenta, el manager inicia la descarga.
-        // Si no cuenta todavía (acabas de salir) o ya está descargando, lo ignora solo.
-        if (_dentro) _manager.TerminarEnBase();
+        // Dentro del aro estás en la tienda (botones de vender y repostar); al volver de un viaje, llegas
+        _manager.EnZona(_dentro);
 
         ActualizarAspecto();
     }
@@ -86,10 +85,9 @@ public class ZonaBase : MonoBehaviour
 
     private void ActualizarAspecto()
     {
-        Color objetivo = _manager.Descargando ? _colorDentro
-                       : !_manager.PuedeTerminarEnBase ? _colorInactiva
-                       : _dentro ? _colorDentro
-                       : _colorActiva;
+        Color objetivo = _manager.EnBase ? _colorDentro
+                       : _manager.ViajeEnCurso ? _colorActiva
+                       : _colorInactiva;
 
         // Mismo suavizado que en la cámara: igual a cualquier framerate
         float factor = 1f - Mathf.Exp(-_velocidadColor * Time.deltaTime);

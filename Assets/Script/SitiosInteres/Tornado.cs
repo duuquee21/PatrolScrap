@@ -134,7 +134,7 @@ public class Tornado : MonoBehaviour
 
         if (Time.time > _proximoAviso)
         {
-            SitiosInteres.Avisar("¡tornado!", UiMinima.Rojo);
+            SitiosInteres.Avisar(UiMinima.Rojo, IconoMapa.Tornado);
             _proximoAviso = Time.time + 20f;
         }
 
@@ -182,7 +182,7 @@ public class Tornado : MonoBehaviour
             SitiosInteres.Instancia.SoltarPieza(tipo, coche.position + Vector3.up * 1.5f, 8f);
             robadas++;
         }
-        if (robadas > 0) SitiosInteres.Avisar(robadas == 1 ? "has perdido una pieza" : "has perdido " + robadas + " piezas", UiMinima.Rojo);
+        if (robadas > 0) SitiosInteres.Avisar(UiMinima.Rojo, IconoMapa.Tornado, "-" + robadas);
     }
 
     // ---------- Aspecto ----------

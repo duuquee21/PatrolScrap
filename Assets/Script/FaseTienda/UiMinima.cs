@@ -90,6 +90,40 @@ public static class UiMinima
         return boton;
     }
 
+    // Botón hecho de iconos (ver FilaIconos): [A] 36 $. Crece un poco con el ratón encima; Activar lo apaga
+    public static Button CrearBotonFila(string nombre, Transform padre, int tamano, TextAnchor alineacion, UnityAction accion, out FilaIconos fila)
+    {
+        fila = FilaIconos.Crear(nombre, padre, tamano, alineacion, Claro);
+        Image zona = fila.gameObject.AddComponent<Image>();
+        zona.color = Color.clear;   // invisible, pero recibe el ratón en toda la fila
+
+        Button boton = fila.gameObject.AddComponent<Button>();
+        boton.targetGraphic = zona;
+        boton.transition = Selectable.Transition.None;
+        boton.onClick.AddListener(accion);
+
+        Navigation navegacion = boton.navigation;
+        navegacion.mode = Navigation.Mode.None;
+        boton.navigation = navegacion;
+        return boton;
+    }
+
+    // Enciende o apaga un botón de iconos: apagado, se ve tenue y no responde
+    public static void Activar(Button boton, bool activo)
+    {
+        boton.interactable = activo;
+        FilaIconos fila = boton.GetComponent<FilaIconos>();
+        if (fila == null) return;
+        fila.Alfa = activo ? 1f : 0.35f;
+        if (!activo) fila.transform.localScale = Vector3.one;
+    }
+
+    // Un material en una fila de iconos: su icono, o un disco de su color si no tiene
+    public static object Material(MaterialChatarra material)
+    {
+        return (material.Icono, material.Icono != null ? Color.white : material.Color);
+    }
+
     // La zona que recibe el ratón se ajusta a lo que ocupa el texto
     public static void AjustarAlTexto(Component elemento)
     {

@@ -1,9 +1,10 @@
 ﻿using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Resumen al terminar una salida. Mismo estilo que el HUD y la tienda (UiMinima)
+// Resumen al quedarte sin gasolina (volver a la tienda ya no termina nada). Mismo estilo que el HUD (UiMinima),
+// con iconos en vez de frases: el surtidor en rojo, lo perdido ([maletero] -4) y debajo lo que te queda en el
+// maletero ([metal] x6), que podrás vender al llegar a la base con la grúa
 public class PantallaFinSalida : MonoBehaviour
 {
     [Header("Referencias (si se deja vacío, se busca solo)")]
@@ -12,13 +13,13 @@ public class PantallaFinSalida : MonoBehaviour
     [Header("Aspecto")]
     [SerializeField] private float _velocidadFundido = 2.5f;    // alfa por segundo (2.5 = 0.4 s)
     [SerializeField] private Color _colorFondo = new Color(0f, 0f, 0f, 1f);
-    [SerializeField] private int _tamanoTitulo = 64;
-    [SerializeField] private int _tamanoTexto = 30;
+    [SerializeField] private int _tamanoIcono = 110;    // alto del icono grande (surtidor o casa)
+    [SerializeField] private int _tamanoTexto = 36;
 
     private CanvasGroup _grupo;
-    private Text _titulo;
-    private Text _subtitulo;
-    private Text _lista;
+    private FilaIconos _titulo;
+    private FilaIconos _subtitulo;
+    private RectTransform _lista;
     private float _alfaObjetivo;
     private bool _listo;
 
@@ -42,6 +43,7 @@ public class PantallaFinSalida : MonoBehaviour
     {
         if (!_listo) return;
         _manager.SalidaTerminada += Mostrar;
+        _manager.Rescatado += Ocultar;
         _manager.NuevaSalida += Ocultar;
     }
 
@@ -49,6 +51,7 @@ public class PantallaFinSalida : MonoBehaviour
     {
         if (!_listo) return;
         _manager.SalidaTerminada -= Mostrar;
+        _manager.Rescatado -= Ocultar;
         _manager.NuevaSalida -= Ocultar;
     }
 
@@ -59,20 +62,12 @@ public class PantallaFinSalida : MonoBehaviour
 
     private void Mostrar(ResumenSalida resumen)
     {
-        if (resumen.Motivo == MotivoFin.SinGasolina)
-        {
-            _titulo.text = "sin gasolina";
-            _subtitulo.text = resumen.PiezasPerdidas > 0
-                ? $"te remolcan a la base y pierdes el {Mathf.RoundToInt(resumen.FraccionPerdida * 100f)} % del botín ({resumen.PiezasPerdidas} piezas)"
-                : "te remolcan a la base. no llevabas botín que perder";
-        }
-        else
-        {
-            _titulo.text = "de vuelta en la base";
-            _subtitulo.text = "entregado en la tienda";
-        }
+        _titulo.Color = UiMinima.Rojo;
+        _titulo.Poner(HudSprites.Surtidor);
+        if (resumen.PiezasPerdidas > 0) _subtitulo.Poner(IconoMapa.Maletero, "-" + resumen.PiezasPerdidas);
+        else _subtitulo.Vaciar();
 
-        _lista.text = ConstruirLista(resumen.Entregado);
+        ConstruirLista(resumen.EnMaletero);
         _alfaObjetivo = 1f;
     }
 
@@ -81,19 +76,23 @@ public class PantallaFinSalida : MonoBehaviour
         _alfaObjetivo = 0f;
     }
 
-    // "+metal x6", igual que los avisos junto al coche
-    private string ConstruirLista(List<KeyValuePair<MaterialChatarra, int>> entregado)
+    // [metal] x6, una fila por material; si no te queda nada, [maletero] 0
+    private void ConstruirLista(List<KeyValuePair<MaterialChatarra, int>> entregado)
     {
-        if (entregado == null || entregado.Count == 0) return "nada";
+        for (int i = _lista.childCount - 1; i >= 0; i--) Destroy(_lista.GetChild(i).gameObject);
 
-        StringBuilder texto = new StringBuilder();
+        if (entregado == null || entregado.Count == 0)
+        {
+            FilaIconos nada = FilaIconos.Crear("Nada", _lista, _tamanoTexto, TextAnchor.MiddleCenter, UiMinima.Tenue);
+            nada.Poner(IconoMapa.Maletero, "0");
+            return;
+        }
+
         foreach (KeyValuePair<MaterialChatarra, int> par in entregado)
         {
-            texto.Append('+').Append(par.Key.Nombre.ToLower());
-            if (par.Value > 1) texto.Append(" x").Append(par.Value);
-            texto.Append('\n');
+            FilaIconos fila = FilaIconos.Crear("Material", _lista, _tamanoTexto, TextAnchor.MiddleCenter, UiMinima.Claro);
+            fila.Poner(UiMinima.Material(par.Key), "x" + par.Value);
         }
-        return texto.ToString();
     }
 
     // ---------- Construcción ----------
@@ -120,14 +119,25 @@ public class PantallaFinSalida : MonoBehaviour
         UiMinima.Estirar(fondo);
 
         Vector2 centro = new Vector2(0.5f, 0.5f);
-        _titulo = UiMinima.CrearTexto("Titulo", fondo.transform, "", _tamanoTitulo, TextAnchor.MiddleCenter, UiMinima.Claro, UiMinima.Gruesa);
-        UiMinima.Fijar(_titulo, centro, new Vector2(0f, 150f), new Vector2(1600f, 100f));
+        _titulo = FilaIconos.Crear("Titulo", fondo.transform, _tamanoIcono, TextAnchor.MiddleCenter, UiMinima.Claro);
+        _titulo.Colocar(centro, new Vector2(0f, 170f));
 
-        _subtitulo = UiMinima.CrearTexto("Subtitulo", fondo.transform, "", _tamanoTexto - 4, TextAnchor.MiddleCenter, UiMinima.Tenue, UiMinima.Fina);
-        UiMinima.Fijar(_subtitulo, centro, new Vector2(0f, 82f), new Vector2(1600f, 50f));
+        _subtitulo = FilaIconos.Crear("Perdido", fondo.transform, _tamanoTexto, TextAnchor.MiddleCenter, UiMinima.Rojo);
+        _subtitulo.Colocar(centro, new Vector2(0f, 70f));
 
-        _lista = UiMinima.CrearTexto("Lista", fondo.transform, "", _tamanoTexto, TextAnchor.UpperCenter, UiMinima.Claro, UiMinima.Gruesa);
-        _lista.lineSpacing = 1.1f;
-        UiMinima.Fijar(_lista, centro, new Vector2(0f, -180f), new Vector2(800f, 400f));
+        // Columna de filas, de arriba abajo
+        GameObject lista = new GameObject("Lista", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+        lista.transform.SetParent(fondo.transform, false);
+        _lista = (RectTransform)lista.transform;
+        _lista.anchorMin = _lista.anchorMax = centro;
+        _lista.pivot = new Vector2(0.5f, 1f);
+        _lista.anchoredPosition = new Vector2(0f, 0f);
+        VerticalLayoutGroup columna = lista.GetComponent<VerticalLayoutGroup>();
+        columna.spacing = 12f;
+        columna.childAlignment = TextAnchor.UpperCenter;
+        columna.childControlWidth = columna.childControlHeight = true;
+        columna.childForceExpandWidth = columna.childForceExpandHeight = false;
+        ContentSizeFitter ajuste = lista.GetComponent<ContentSizeFitter>();
+        ajuste.horizontalFit = ajuste.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
     }
 }

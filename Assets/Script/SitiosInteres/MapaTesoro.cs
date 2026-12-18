@@ -140,10 +140,10 @@ public class MapaTesoro : MonoBehaviour
         _foto = Fotografiar(centro, lado);
         _buscando = true;
 
-        string pie = SitiosInteres.Instancia.RumboDesdeBase(centro) + " de la base";
+        string pie = SitiosInteres.Instancia.RumboDesdeBase(centro);   // junto a una casita: "ne" de la base
         HudConduccion hud = SitiosInteres.Instancia.Hud;
         if (hud != null) hud.MostrarFoto(_foto, pie);
-        SitiosInteres.Avisar("un mapa del tesoro: busca " + SitiosInteres.Instancia.Hitos[hito.Variante].Descripcion, UiMinima.Ambar);
+        SitiosInteres.Avisar(UiMinima.Ambar, IconoMapa.Mapa);
     }
 
     public bool Destino(out Vector3 punto)
@@ -286,7 +286,7 @@ public class MapaTesoro : MonoBehaviour
         }
 
         if (SitiosInteres.Cartera != null) SitiosInteres.Cartera.Ingresar(_dinero);
-        SitiosInteres.Avisar("tesoro encontrado  +" + _dinero + UiMinima.Moneda, UiMinima.Ambar);
+        SitiosInteres.Avisar(UiMinima.Ambar, IconoMapa.Cofre, "+" + _dinero + UiMinima.Moneda);
         if (SitiosInteres.Coche.TryGetComponent(out VibracionMando vibracion)) vibracion.Golpe(0.5f);
 
         foreach (MaterialChatarra pieza in Botin())

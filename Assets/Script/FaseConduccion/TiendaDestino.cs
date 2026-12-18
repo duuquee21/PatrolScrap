@@ -1,6 +1,7 @@
-using System.Collections.Generic;
 using UnityEngine;
 
+// El puesto de la tienda. Lo que le llega volando del maletero (DescargaBotin) se vende al momento,
+// a su precio base, y se cobra en la Cartera. No guarda nada: no hay stock
 public class TiendaDestino : MonoBehaviour
 {
     [Header("Punto de llegada")]
@@ -10,18 +11,20 @@ public class TiendaDestino : MonoBehaviour
     [SerializeField] private float _fuerzaPulso = 0.12f;   // 0.12 = el cubo crece un 12 %
     [SerializeField] private float _velocidadPulso = 5f;
 
-    private readonly Dictionary<MaterialChatarra, int> _stock = new Dictionary<MaterialChatarra, int>();
+    private Cartera _cartera;
     private Vector3 _escalaBase;
     private float _pulso;   // 1 = recién recibido, 0 = en reposo
 
-    public event System.Action StockCambiado;
+    // material, unidades y dinero cobrado, con cada pieza que llega
+    public event System.Action<MaterialChatarra, int, int> Vendido;
 
-    public IReadOnlyDictionary<MaterialChatarra, int> Stock => _stock;
     public Vector3 PuntoEntrada => transform.position + Vector3.up * _alturaEntrada;
 
     private void Awake()
     {
         _escalaBase = transform.localScale;
+        _cartera = FindFirstObjectByType<Cartera>();
+        if (_cartera == null) Debug.LogWarning("TiendaDestino: no hay Cartera en la escena; lo vendido no se cobrará.", this);
     }
 
     private void Update()
@@ -32,30 +35,15 @@ public class TiendaDestino : MonoBehaviour
         transform.localScale = _escalaBase * (1f + _fuerzaPulso * _pulso);
     }
 
-    public int Cantidad(MaterialChatarra tipo)
-    {
-        return _stock.TryGetValue(tipo, out int cantidad) ? cantidad : 0;
-    }
-
+    // Vende esas unidades a su precio base
     public void Recibir(MaterialChatarra tipo, int cantidad)
     {
-        _stock.TryGetValue(tipo, out int actual);
-        _stock[tipo] = actual + cantidad;
+        if (cantidad <= 0) return;
+
+        int dinero = tipo.ValorBase * cantidad;
+        if (_cartera != null) _cartera.Ingresar(dinero);
 
         _pulso = 1f;
-        StockCambiado?.Invoke();
+        Vendido?.Invoke(tipo, cantidad, dinero);
     }
-
-   
-
-    // Devuelve false si no hay tantas unidades. Avisa a la UI de que el stock ha cambiado
-    public bool TryQuitar(MaterialChatarra tipo, int cantidad)
-    {
-        if (cantidad <= 0 || Cantidad(tipo) < cantidad) return false;
-
-        _stock[tipo] -= cantidad;
-        StockCambiado?.Invoke();
-        return true;
-    }
-
 }

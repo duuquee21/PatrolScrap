@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 
-// Personas que piden que las lleves a la tienda. Te paras a su lado y suben; pagan al llegar a la base.
+// Personas que piden que las lleves a la tienda. Te paras a su lado y suben; pagan al llegar a la base (Llegada).
 // Una cada vez. Si te quedas sin gasolina, se van sin pagar
 public class Pasajeros : MonoBehaviour
 {
@@ -30,7 +30,6 @@ public class Pasajeros : MonoBehaviour
     private readonly List<Parada> _paradas = new List<Parada>();
     private SalidaManager _salida;
     private bool _ocupado;
-    private bool _pagado;
     private int _pago;         // lo acordado al subir
     private float _parte = 1f; // lo que queda tras los golpes
 
@@ -39,6 +38,7 @@ public class Pasajeros : MonoBehaviour
         _salida = SitiosInteres.Salida;
         if (_salida != null)
         {
+            _salida.Llegada += Pagar;
             _salida.SalidaTerminada += AlTerminar;
             _salida.NuevaSalida += Reponer;
         }
@@ -48,6 +48,7 @@ public class Pasajeros : MonoBehaviour
     private void OnDestroy()
     {
         if (_salida == null) return;
+        _salida.Llegada -= Pagar;
         _salida.SalidaTerminada -= AlTerminar;
         _salida.NuevaSalida -= Reponer;
     }
@@ -82,10 +83,9 @@ public class Pasajeros : MonoBehaviour
         _pago = _pagoFijo + Mathf.RoundToInt(camino.magnitude * _pagoPorMetro);
         _parte = 1f;
         _ocupado = true;
-        _pagado = false;
         Poner(parada, false);
 
-        SitiosInteres.Avisar("\"¿me llevas a la tienda?\"", UiMinima.Claro);
+        SitiosInteres.Avisar(UiMinima.Claro, IconoMapa.Persona, IconoMapa.Base);
         ActualizarHud();
     }
 
@@ -101,20 +101,20 @@ public class Pasajeros : MonoBehaviour
     private void ActualizarHud()
     {
         HudConduccion hud = SitiosInteres.Instancia != null ? SitiosInteres.Instancia.Hud : null;
-        if (hud != null) hud.PonerEncargo(Clave, _ocupado ? "pasajero  " + PagoActual + UiMinima.Moneda : null);
+        if (hud != null) hud.PonerEncargo(Clave, _ocupado ? new object[] { IconoMapa.Persona, PagoActual + UiMinima.Moneda } : null);
     }
 
-    private void Update()
+    // Has llegado a la base con alguien: paga y se baja
+    private void Pagar()
     {
-        // Paga en cuanto empieza la descarga, mientras aún se ve el HUD
-        if (_ocupado && !_pagado && _salida != null && _salida.Descargando)
-        {
-            _pagado = true;
-            if (SitiosInteres.Cartera != null) SitiosInteres.Cartera.Ingresar(PagoActual);
-            SitiosInteres.Avisar("\"gracias por traerme\"  +" + PagoActual + UiMinima.Moneda, UiMinima.Verde);
-        }
+        if (!_ocupado) return;
+        if (SitiosInteres.Cartera != null) SitiosInteres.Cartera.Ingresar(PagoActual);
+        SitiosInteres.Avisar(UiMinima.Verde, IconoMapa.Persona, "+" + PagoActual + UiMinima.Moneda);
+        _ocupado = false;
+        ActualizarHud();
     }
 
+    // Sin gasolina: se va sin pagar
     private void AlTerminar(ResumenSalida resumen)
     {
         _ocupado = false;

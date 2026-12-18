@@ -1,7 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Remolcar coches averiados. Te paras a su lado, se engancha con una cuerda y te sigue hasta la tienda.
 // No usa articulaciones de física: el coche de atrás se coloca por código, así nunca sale volando
@@ -10,7 +9,6 @@ public class Remolque : MonoBehaviour
     [Header("Enganchar")]
     [SerializeField] private float _radio = 7.5f;               // m del aro
     [SerializeField] private float _segundosParado = 1.5f;
-    [SerializeField] private Key _teclaSoltar = Key.E;          // en el mando, el botón de arriba (Y / Triángulo)
 
     [Header("Cuerda")]
     [SerializeField] private float _largoCuerda = 2.6f;         // m
@@ -49,6 +47,7 @@ public class Remolque : MonoBehaviour
         _salida = SitiosInteres.Salida;
         if (_salida != null)
         {
+            _salida.Llegada += AlLlegar;
             _salida.SalidaTerminada += AlTerminar;
             _salida.NuevaSalida += Reponer;
         }
@@ -67,6 +66,7 @@ public class Remolque : MonoBehaviour
     private void OnDestroy()
     {
         if (_salida == null) return;
+        _salida.Llegada -= AlLlegar;
         _salida.SalidaTerminada -= AlTerminar;
         _salida.NuevaSalida -= Reponer;
     }
@@ -132,8 +132,8 @@ public class Remolque : MonoBehaviour
         _cuerda.enabled = true;
         if (_motor != null) _motor.FactorVelocidad = _velocidadRemolcando;
         HudConduccion hud = SitiosInteres.Instancia.Hud;
-        if (hud != null) hud.PonerEncargo(Clave, "remolcando  ·  " + _teclaSoltar.ToString().ToLower() + " para soltar");
-        SitiosInteres.Avisar("\"¿me remolcas hasta la tienda?\"", UiMinima.Claro);
+        if (hud != null) hud.PonerEncargo(Clave, IconoMapa.Coche, Accion.Soltar);   // [coche] [E]: con E (o Y) se suelta
+        SitiosInteres.Avisar(UiMinima.Claro, IconoMapa.Coche, IconoMapa.Base);
     }
 
     // Deja de tirar. No decide qué pasa con el coche
@@ -144,7 +144,7 @@ public class Remolque : MonoBehaviour
         _cuerda.enabled = false;
         if (_motor != null) _motor.FactorVelocidad = 1f;
         HudConduccion hud = SitiosInteres.Instancia != null ? SitiosInteres.Instancia.Hud : null;
-        if (hud != null) hud.PonerEncargo(Clave, null);
+        if (hud != null) hud.PonerEncargo(Clave);
         return coche;
     }
 
@@ -161,9 +161,7 @@ public class Remolque : MonoBehaviour
     {
         if (_actual == null || (_salida != null && !_salida.Explorando)) return;
 
-        bool pulsado = Keyboard.current != null && Keyboard.current[_teclaSoltar].wasPressedThisFrame;
-        pulsado |= Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame;
-        if (pulsado) Soltar();
+        if (Controles.Pulsado(Accion.Soltar)) Soltar();
     }
 
     // ---------- Seguir al coche ----------
@@ -234,34 +232,71 @@ public class Remolque : MonoBehaviour
         }
     }
 
-    // ---------- Fin de la salida ----------
+    // ---------- Llegada a la tienda y fin de la salida ----------
 
+    // Has llegado a la base remolcando: en cuanto te paras, se suelta y aparca en el taller
+    private void AlLlegar()
+    {
+        if (_actual != null) StartCoroutine(EntregarAlParar(_actual));
+    }
+
+    private IEnumerator EntregarAlParar(Sitio sitio)
+    {
+        Rigidbody coche = SitiosInteres.Coche;
+        float parado = 0f;
+        while (parado < 0.4f)
+        {
+            if (_actual != sitio || _salida == null || !_salida.EnBase) yield break;   // te has vuelto a ir
+            parado = coche.linearVelocity.magnitude < 1.5f ? parado + Time.deltaTime : 0f;
+            yield return null;
+        }
+
+        Vector3 antes = sitio.Coche.transform.position;
+        CocheAveriado averiado = Desenganchar();
+        if (_taller.Recibir(averiado))
+        {
+            // Sin pantalla en negro que lo tape: una nube de polvo donde estaba y donde aparca
+            Polvo(antes);
+            Polvo(averiado.transform.position);
+            sitio.Coche = null;
+        }
+        else
+        {
+            Devolver(sitio, averiado);   // el taller está lleno
+        }
+    }
+
+    // Sin gasolina: el coche vuelve a su sitio (con la pantalla ya en negro)
     private void AlTerminar(ResumenSalida resumen)
     {
         if (_actual == null) return;
-        Sitio sitio = _actual;
-        StartCoroutine(Entregar(sitio, resumen.Motivo == MotivoFin.VueltaABase));
+        StartCoroutine(DevolverEnNegro(_actual));
     }
 
-    // Espera a que la pantalla esté en negro para mover el coche
-    private IEnumerator Entregar(Sitio sitio, bool aLaTienda)
+    private IEnumerator DevolverEnNegro(Sitio sitio)
     {
         yield return new WaitForSeconds(1f);
         if (_actual != sitio) yield break;
+        Devolver(sitio, Desenganchar());
+    }
 
-        CocheAveriado coche = Desenganchar();
-        if (aLaTienda && _taller.Recibir(coche))
-        {
-            sitio.Coche = null;
-            yield break;
-        }
-
-        // Sin gasolina (o sin sitio en el taller): vuelve a donde estaba
+    private void Devolver(Sitio sitio, CocheAveriado coche)
+    {
         coche.transform.SetParent(sitio.Lugar, true);
         if (coche.Dueno != null) coche.Dueno.transform.SetParent(sitio.Lugar, true);
         coche.Recorrido = 0f;
         coche.Aparcar(sitio.Lugar.position, Quaternion.Euler(0f, sitio.Giro, 0f));
         ActivarSitio(sitio, sitio.Lugar.position);
+    }
+
+    private static void Polvo(Vector3 punto)
+    {
+        ParticleSystem polvo = Efectos.Humo(null, punto, new Color(0.85f, 0.75f, 0.58f, 0.8f), 70f, 1.1f, 1.2f, 2.2f, 1.6f);
+        polvo.transform.position = punto;
+        ParticleSystem.EmissionModule emision = polvo.emission;
+        emision.rateOverTime = 0f;   // una sola bocanada
+        polvo.Emit(40);
+        Destroy(polvo.gameObject, 2.5f);
     }
 
     private void Reponer()

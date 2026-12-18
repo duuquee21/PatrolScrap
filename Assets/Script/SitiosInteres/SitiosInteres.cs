@@ -67,6 +67,8 @@ public class SitiosInteres : MonoBehaviour
     public GameObject PrefabPersona => _persona;
     public GameObject PrefabCocheAveriado => _cocheAveriado;
     public GameObject PrefabCofre => _cofre;
+    public GameObject PrefabCamello => _camello;
+    public GameObject PrefabBuitre => _buitre;
     public float AlcanceBrujula => _alcanceBrujula;
     public HudConduccion Hud => _hud;
     public Vector3 Base { get; private set; }
@@ -271,10 +273,10 @@ public class SitiosInteres : MonoBehaviour
         return Physics.Raycast(new Vector3(x, 200f, z), Vector3.down, out golpe, 400f, _capaSuelo, QueryTriggerInteraction.Ignore);
     }
 
-    // Aviso corto en el centro de la pantalla
-    public static void Avisar(string texto, Color color)
+    // Aviso corto bajo la brújula, con iconos: Avisar(Ambar, IconoMapa.Salto, "23 m  +15 $")
+    public static void Avisar(Color color, params object[] partes)
     {
-        if (Instancia != null && Instancia._hud != null) Instancia._hud.Avisar(texto, color);
+        if (Instancia != null && Instancia._hud != null) Instancia._hud.Avisar(color, partes);
     }
 
     // Lanza una pieza recogible hacia arriba, como las de los coches que se rompen
@@ -287,7 +289,7 @@ public class SitiosInteres : MonoBehaviour
         pieza.Lanzar(new Vector3(lado.x, 6f + Random.value * 3f, lado.z));
     }
 
-    // "al noreste", visto desde la base
+    // "ne": hacia dónde queda, visto desde la base
     public string RumboDesdeBase(Vector3 punto)
     {
         Vector3 d = punto - Base;
@@ -297,7 +299,7 @@ public class SitiosInteres : MonoBehaviour
 
     private static readonly string[] Rumbos =
     {
-        "al norte", "al noreste", "al este", "al sureste", "al sur", "al suroeste", "al oeste", "al noroeste"
+        "n", "ne", "e", "se", "s", "so", "o", "no"
     };
 
     // ---------- Pruebas (clic derecho en el título del componente, con el juego en marcha) ----------

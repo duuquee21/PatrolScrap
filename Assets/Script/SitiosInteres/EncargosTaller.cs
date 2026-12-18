@@ -1,11 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 
-// Los coches que has remolcado hasta la tienda. Esperan aparcados junto al puesto hasta que tengas las piezas.
-// Al entregarlo cobras el remolque. Si además tienes las piezas, TiendaModo te deja arreglarlo y cobras el arreglo.
-// Los que no arregles se los lleva la grúa al empezar la siguiente salida: no se quedan en la tienda
+// Los coches que has remolcado hasta la tienda. Esperan aparcados junto al puesto hasta que traigas las piezas.
+// Al entregarlo cobras el remolque. Cuando llegas a la tienda con las piezas en el maletero, TiendaModo te deja
+// arreglarlo y cobras el arreglo. Si el aparcamiento está lleno, no se aceptan más hasta que arregles alguno
 public class EncargosTaller : MonoBehaviour
 {
     [Header("Pago")]
@@ -23,6 +22,7 @@ public class EncargosTaller : MonoBehaviour
 
     private readonly List<CocheAveriado> _coches = new List<CocheAveriado>();
     private TiendaDestino _tienda;
+    private InventarioCoche _maletero;
 
     public event Action Cambiado;
 
@@ -31,30 +31,7 @@ public class EncargosTaller : MonoBehaviour
     private void Awake()
     {
         _tienda = FindFirstObjectByType<TiendaDestino>();
-    }
-
-    private void Start()
-    {
-        if (SitiosInteres.Salida != null) SitiosInteres.Salida.NuevaSalida += Despedir;
-    }
-
-    private void OnDestroy()
-    {
-        if (SitiosInteres.Salida != null) SitiosInteres.Salida.NuevaSalida -= Despedir;
-    }
-
-    // Al salir otra vez, los que no has arreglado se van (el remolque ya lo cobraste)
-    private void Despedir()
-    {
-        if (_coches.Count == 0) return;
-        foreach (CocheAveriado coche in _coches)
-        {
-            if (coche == null) continue;
-            if (coche.Dueno != null) Destroy(coche.Dueno.gameObject);
-            Destroy(coche.gameObject);
-        }
-        _coches.Clear();
-        Cambiado?.Invoke();
+        _maletero = FindFirstObjectByType<InventarioCoche>();
     }
 
     // Lo que te pagan nada más dejarlo en la tienda
@@ -84,7 +61,7 @@ public class EncargosTaller : MonoBehaviour
 
             int pago = PagoRemolque(coche);
             if (SitiosInteres.Cartera != null) SitiosInteres.Cartera.Ingresar(pago);
-            SitiosInteres.Avisar("remolque entregado  +" + pago + UiMinima.Moneda, UiMinima.Verde);
+            SitiosInteres.Avisar(UiMinima.Verde, IconoMapa.Coche, "+" + pago + UiMinima.Moneda);
 
             Cambiado?.Invoke();
             return true;
@@ -109,18 +86,18 @@ public class EncargosTaller : MonoBehaviour
 
     // ---------- Lo que enseña la tienda ----------
 
-    // "metal 3/3  ·  goma 1/2"
-    public string Detalle()
+    // Para una FilaIconos: [metal] 3/3   [goma] 1/2
+    public object[] Detalle()
     {
-        if (!HayEncargo) return "";
-        StringBuilder texto = new StringBuilder();
+        List<object> partes = new List<object>();
+        if (!HayEncargo) return partes.ToArray();
         foreach (KeyValuePair<MaterialChatarra, int> par in _coches[0].Necesita)
         {
-            if (texto.Length > 0) texto.Append("  ·  ");
-            texto.Append(par.Key.Nombre.ToLower()).Append(' ')
-                 .Append(Mathf.Min(_tienda.Cantidad(par.Key), par.Value)).Append('/').Append(par.Value);
+            if (partes.Count > 0) partes.Add("  ");
+            partes.Add(UiMinima.Material(par.Key));
+            partes.Add(Mathf.Min(EnMaletero(par.Key), par.Value) + "/" + par.Value);
         }
-        return texto.ToString();
+        return partes.ToArray();
     }
 
     public int Pago()
@@ -131,12 +108,14 @@ public class EncargosTaller : MonoBehaviour
         return Mathf.RoundToInt(valor * _multiplicadorPiezas);   // el remolque ya se cobró al entregarlo
     }
 
+    private int EnMaletero(MaterialChatarra material) => _maletero != null ? _maletero.Cantidad(material) : 0;
+
     public bool PuedeArreglar()
     {
         if (!HayEncargo) return false;
         foreach (KeyValuePair<MaterialChatarra, int> par in _coches[0].Necesita)
         {
-            if (_tienda.Cantidad(par.Key) < par.Value) return false;
+            if (EnMaletero(par.Key) < par.Value) return false;
         }
         return true;
     }
@@ -147,9 +126,9 @@ public class EncargosTaller : MonoBehaviour
 
         CocheAveriado coche = _coches[0];
         int pago = Pago();
-        _coches.RemoveAt(0);   // antes de tocar el stock: la tienda se redibuja con cada cambio
+        _coches.RemoveAt(0);   // antes de tocar el maletero: la tienda se redibuja con cada cambio
 
-        foreach (KeyValuePair<MaterialChatarra, int> par in coche.Necesita) _tienda.TryQuitar(par.Key, par.Value);
+        foreach (KeyValuePair<MaterialChatarra, int> par in coche.Necesita) _maletero.TryQuitar(par.Key, par.Value);
         if (SitiosInteres.Cartera != null) SitiosInteres.Cartera.Ingresar(pago);
         coche.Arreglar();
         Cambiado?.Invoke();

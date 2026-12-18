@@ -68,12 +68,12 @@ public class DetectorSalto : MonoBehaviour
         float distancia = recorrido.magnitude;
         if (_tiempo < _tiempoMinimo || distancia < _distanciaMinima || distancia > SaltoImposible) return;
 
-        string texto = "salto de " + Mathf.RoundToInt(distancia) + " m";
+        string texto = Mathf.RoundToInt(distancia) + " m";
         Sitio rampa = RampaDe(_despegue);
 
         if (rampa == null || _cobrados.Contains(rampa) || (rampa.Tipo == TipoSitio.Canon && !Cruza(rampa, posicion)))
         {
-            SitiosInteres.Avisar(texto, UiMinima.Claro);
+            SitiosInteres.Avisar(UiMinima.Claro, IconoMapa.Salto, texto);
             return;
         }
 
@@ -81,7 +81,7 @@ public class DetectorSalto : MonoBehaviour
         bool canon = rampa.Tipo == TipoSitio.Canon;
         int dinero = Mathf.RoundToInt(distancia * _dineroPorMetro * (canon ? _multiplicadorCanon : 1f));
         if (SitiosInteres.Cartera != null) SitiosInteres.Cartera.Ingresar(dinero);
-        SitiosInteres.Avisar((canon ? "cañón superado  ·  " : "") + texto + "  +" + dinero + UiMinima.Moneda, UiMinima.Ambar);
+        SitiosInteres.Avisar(canon ? UiMinima.Ambar : UiMinima.Claro, IconoMapa.Salto, texto + "   +" + dinero + UiMinima.Moneda);
     }
 
     private static Sitio RampaDe(Vector3 punto)

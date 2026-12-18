@@ -3,41 +3,39 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum MotivoFin { SinGasolina, VueltaABase }
+public enum MotivoFin { SinGasolina }
 
 public struct ResumenSalida
 {
     public MotivoFin Motivo;
     public int PiezasPerdidas;
     public float FraccionPerdida;
-    public List<KeyValuePair<MaterialChatarra, int>> Entregado;   // lo que ha llegado a la tienda
+    public List<KeyValuePair<MaterialChatarra, int>> EnMaletero;   // lo que te queda tras la grúa
 }
 
+// El viaje, sin pantallas de por medio:
+//   - Una salida empieza al alejarte de la base (NuevaSalida) y acaba al volver a entrar en su aro (Llegada).
+//     En la base el coche sigue libre: TiendaModo saca los botones de vender y repostar al pararte.
+//   - Quedarse sin gasolina sí es un final: pierdes parte del maletero, resumen (PantallaFinSalida) y la grúa
+//     te deja en la base (Rescatado), con lo que te quede para venderlo.
 public class SalidaManager : MonoBehaviour
 {
     [Header("Referencias (si se dejan vacías, se buscan solas)")]
     [SerializeField] private Rigidbody _coche;              // Patrol
     [SerializeField] private CamaraSprung _camara;          // Main Camera
-    [SerializeField] private DescargaBotin _descarga;       // en este mismo objeto (Salida)
-    [SerializeField] private TiendaDestino _tienda;         // el cubo de la tienda
-    [SerializeField] private TiendaModo _modoTienda;        // la pantalla de tienda
 
-    [Header("Parada del coche")]
-    [SerializeField] private float _velocidadParada = 1.5f;       // m/s: por debajo se considera parado
-    [SerializeField] private float _esperaMaxima = 6f;            // s: tope esperando a que se pare
-    [SerializeField] private float _pausaTrasParar = 1.2f;        // s: respiro tras quedarte sin gasolina
-    [SerializeField] private float _pausaAntesDeDescargar = 0.3f; // s: respiro tras parar en la base
+    [Header("Salida")]
+    [SerializeField] private float _distanciaParaContarSalida = 40f;   // m desde la base: a partir de aquí empieza el viaje
 
     [Header("Sin gasolina")]
+    [SerializeField] private float _velocidadParada = 1.5f;     // m/s: por debajo se considera parado
+    [SerializeField] private float _esperaMaxima = 6f;          // s: tope esperando a que se pare
+    [SerializeField] private float _pausaTrasParar = 1.2f;      // s de respiro antes del resumen
     [SerializeField, Range(0f, 1f)] private float _fraccionPerdida = 0.4f;
-    [SerializeField] private float _gasolinaMinima = 20f;   // gasolina gratis con la que sales aunque no tengas dinero
+    [SerializeField] private float _gasolinaMinima = 20f;       // gasolina gratis con la que te deja la grúa
+    [SerializeField] private float _duracionPantalla = 4f;      // s con el resumen en pantalla
 
-    [Header("Fin de salida")]
-    [SerializeField] private float _pausaTrasDescarga = 0.6f;            // s entre el último cubo y el resumen
-    [SerializeField] private float _duracionPantalla = 4f;               // s con el resumen en pantalla
-    [SerializeField] private float _distanciaParaContarSalida = 40f;     // m: hasta que te alejas, la base no cuenta
-
-    private enum Estado { Explorando, Descargando, Terminada }
+    private enum Estado { Explorando, EnBase, Terminada }
 
     private Estado _estado = Estado.Explorando;
     private bool _haSalido;
@@ -51,11 +49,14 @@ public class SalidaManager : MonoBehaviour
     private Quaternion _rotacionInicio;
 
     public bool Explorando => _estado == Estado.Explorando;
-    public bool Descargando => _estado == Estado.Descargando;
-    public bool PuedeTerminarEnBase => _estado == Estado.Explorando && _haSalido;   // lo lee el aro de la base
+    public bool EnBase => _estado == Estado.EnBase;
+    public bool Terminada => _estado == Estado.Terminada;
+    public bool ViajeEnCurso => _haSalido && _estado == Estado.Explorando;   // lo lee el aro de la base
 
-    public event Action<ResumenSalida> SalidaTerminada;
-    public event Action NuevaSalida;
+    public event Action NuevaSalida;                   // te alejas de la base: se reponen pasajeros, coches, saltos...
+    public event Action Llegada;                       // vuelves a la base tras un viaje: se cobran pasajeros y remolques
+    public event Action<ResumenSalida> SalidaTerminada;   // sin gasolina
+    public event Action Rescatado;                     // la grúa te ha dejado en la base
 
     private void Awake()
     {
@@ -65,10 +66,6 @@ public class SalidaManager : MonoBehaviour
             if (motor != null) _coche = motor.GetComponent<Rigidbody>();
         }
         if (_camara == null) _camara = FindFirstObjectByType<CamaraSprung>();
-        if (_descarga == null) _descarga = GetComponent<DescargaBotin>();
-        if (_descarga == null) _descarga = FindFirstObjectByType<DescargaBotin>();
-        if (_tienda == null) _tienda = FindFirstObjectByType<TiendaDestino>();
-        if (_modoTienda == null) _modoTienda = FindFirstObjectByType<TiendaModo>();
 
         if (_coche == null)
         {
@@ -85,10 +82,8 @@ public class SalidaManager : MonoBehaviour
         if (_inventario == null) Debug.LogError("SalidaManager: Patrol no tiene InventarioCoche.", this);
         if (_entrada == null) Debug.LogError("SalidaManager: Patrol no tiene EntradaCoche.", this);
         if (_camara == null) Debug.LogWarning("SalidaManager: no hay CamaraSprung; la cámara no se recolocará.", this);
-        if (_tienda == null) Debug.LogWarning("SalidaManager: no hay TiendaDestino en la escena; el botín no se guardará.", this);
-        if (_descarga == null) Debug.LogWarning("SalidaManager: no hay DescargaBotin; no habrá animación de descarga.", this);
 
-        // El punto de inicio es donde has colocado el coche en la escena
+        // El punto de inicio (y de rescate) es donde has colocado el coche en la escena, en la base
         _posicionInicio = _coche.position;
         _rotacionInicio = _coche.rotation;
     }
@@ -105,79 +100,50 @@ public class SalidaManager : MonoBehaviour
 
     private void Update()
     {
-        // La vuelta a la base solo vale cuando ya te has alejado lo suficiente
+        // El viaje empieza al alejarte lo suficiente de la base
         if (_estado != Estado.Explorando || _haSalido) return;
 
         float distancia2 = (_coche.position - _posicionInicio).sqrMagnitude;
-        if (distancia2 > _distanciaParaContarSalida * _distanciaParaContarSalida) _haSalido = true;
+        if (distancia2 <= _distanciaParaContarSalida * _distanciaParaContarSalida) return;
+
+        _haSalido = true;
+        NuevaSalida?.Invoke();
     }
 
-    // ---------- Vuelta a la base ----------
+    // ---------- Base ----------
 
-    // La llama ZonaBase mientras el coche está dentro del aro
-    public void TerminarEnBase()
+    // La llama ZonaBase cada fotograma: si el coche está dentro de su aro o no
+    public void EnZona(bool dentro)
     {
-        if (!PuedeTerminarEnBase) return;
-        StartCoroutine(DescargarYTerminar());
+        if (_estado == Estado.Terminada) return;
+
+        if (dentro && _estado == Estado.Explorando)
+        {
+            _estado = Estado.EnBase;
+            if (_haSalido) Llegar();
+        }
+        else if (!dentro && _estado == Estado.EnBase)
+        {
+            _estado = Estado.Explorando;
+        }
     }
 
-    private IEnumerator DescargarYTerminar()
+    private void Llegar()
     {
-        _estado = Estado.Descargando;
-        _entrada.Bloqueada = true;   // el coche se frena solo con el freno motor
-
-        yield return EsperarAQueParen(_pausaAntesDeDescargar);
-
-        List<KeyValuePair<MaterialChatarra, int>> lote = _inventario.Instantanea();
-
-        if (_descarga != null && _tienda != null)
-        {
-            yield return _descarga.Descargar(lote, _inventario, _coche.transform, _tienda);
-        }
-        else
-        {
-            EntregarDeGolpe(lote);
-        }
-
-        yield return new WaitForSeconds(_pausaTrasDescarga);
-        Terminar(MotivoFin.VueltaABase, lote, 0, 0f);
+        _haSalido = false;
+        Llegada?.Invoke();
     }
 
     // ---------- Sin gasolina ----------
 
     private void AlAgotarse()
     {
-        if (_estado != Estado.Explorando || _esperandoParada) return;
+        if (_estado == Estado.Terminada || _esperandoParada) return;
         _esperandoParada = true;
         StartCoroutine(SinGasolinaTrasParar());
     }
 
     private IEnumerator SinGasolinaTrasParar()
-    {
-        yield return EsperarAQueParen(_pausaTrasParar);
-
-        _esperandoParada = false;
-        if (_estado != Estado.Explorando) yield break;   // por si has llegado a la base rodando
-
-        TerminarSinGasolina();
-    }
-
-    private void TerminarSinGasolina()
-    {
-        _entrada.Bloqueada = true;
-
-        int perdidas = _inventario.PerderFraccion(_fraccionPerdida);
-
-        // Lo que queda lo recoge la grúa y llega a la tienda, sin animación
-        List<KeyValuePair<MaterialChatarra, int>> lote = _inventario.Instantanea();
-        EntregarDeGolpe(lote);
-
-        Terminar(MotivoFin.SinGasolina, lote, perdidas, _fraccionPerdida);
-    }
-
-    // ---------- Común ----------
-
-    private IEnumerator EsperarAQueParen(float pausa)
     {
         // Esperamos a que el coche casi se pare, pero con un tope por si se queda deslizando
         float tiempo = 0f;
@@ -186,65 +152,49 @@ public class SalidaManager : MonoBehaviour
             tiempo += Time.deltaTime;
             yield return null;
         }
+        yield return new WaitForSeconds(_pausaTrasParar);
 
-        yield return new WaitForSeconds(pausa);
+        _esperandoParada = false;
+        if (_estado == Estado.EnBase || _gasolina.TieneGasolina) yield break;   // has llegado a la base rodando
+
+        TerminarSinGasolina();
     }
 
-    private void EntregarDeGolpe(List<KeyValuePair<MaterialChatarra, int>> lote)
-    {
-        if (_tienda != null)
-        {
-            foreach (KeyValuePair<MaterialChatarra, int> par in lote) _tienda.Recibir(par.Key, par.Value);
-        }
-        _inventario.VaciarTodo();
-    }
-
-    private void Terminar(MotivoFin motivo, List<KeyValuePair<MaterialChatarra, int>> entregado, int perdidas, float fraccion)
+    private void TerminarSinGasolina()
     {
         _estado = Estado.Terminada;
         _entrada.Bloqueada = true;
 
+        int perdidas = _inventario.PerderFraccion(_fraccionPerdida);
         SalidaTerminada?.Invoke(new ResumenSalida
         {
-            Motivo = motivo,
+            Motivo = MotivoFin.SinGasolina,
             PiezasPerdidas = perdidas,
-            FraccionPerdida = fraccion,
-            Entregado = entregado
+            FraccionPerdida = _fraccionPerdida,
+            EnMaletero = _inventario.Instantanea()
         });
 
-        StartCoroutine(ReiniciarTrasPausa());
+        StartCoroutine(GruaTrasPausa());
     }
 
-    private IEnumerator ReiniciarTrasPausa()
+    // Con el resumen en pantalla (en negro), la grúa te deja en la base
+    private IEnumerator GruaTrasPausa()
     {
         yield return new WaitForSeconds(_duracionPantalla);
 
-        // Si hay tienda, esperamos a que el jugador la cierre antes de reiniciar la salida
-        if (_modoTienda != null) yield return _modoTienda.Abrir();
-
-        Reiniciar();
-    }
-
-    private void Reiniciar()
-    {
-        // 1) Teletransporte: velocidades a cero, mover el Rigidbody y sincronizar el Transform
         _coche.linearVelocity = Vector3.zero;
         _coche.angularVelocity = Vector3.zero;
         _coche.position = _posicionInicio;
         _coche.rotation = _rotacionInicio;
         Physics.SyncTransforms();
-
-        // 2) La cámara se recoloca de golpe
         if (_camara != null) _camara.Recolocar();
 
-        // 3) La gasolina se compra en la tienda; si no te llega, sales con una reserva mínima
         _gasolina.AsegurarMinimo(_gasolinaMinima);
 
-        // 4) Nueva salida
         _haSalido = false;
         _entrada.Bloqueada = false;
-        _estado = Estado.Explorando;
-        NuevaSalida?.Invoke();
+        _estado = Estado.EnBase;   // ya en el aro: salen los botones de la tienda
+        Rescatado?.Invoke();
     }
 
     // Para probar sin tener que ir hasta la base o vaciar el depósito:
@@ -252,12 +202,12 @@ public class SalidaManager : MonoBehaviour
     [ContextMenu("TEST: terminar sin gasolina")]
     private void ProbarSinGasolina()
     {
-        if (Application.isPlaying && _estado == Estado.Explorando) TerminarSinGasolina();
+        if (Application.isPlaying && _estado != Estado.Terminada) TerminarSinGasolina();
     }
 
-    [ContextMenu("TEST: volver a la base")]
-    private void ProbarVueltaABase()
+    [ContextMenu("TEST: llegar a la base")]
+    private void ProbarLlegada()
     {
-        if (Application.isPlaying && _estado == Estado.Explorando) StartCoroutine(DescargarYTerminar());
+        if (Application.isPlaying && _estado != Estado.Terminada) Llegar();
     }
 }

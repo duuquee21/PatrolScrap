@@ -121,7 +121,7 @@ public class HudConduccion : MonoBehaviour
 
     // Lienzo actual
     private GameObject _lienzo;
-    private Text _textoAviso;
+    private FilaIconos _filaAviso;
     private float _avisoHasta;
 
     // Velocímetro
@@ -176,12 +176,12 @@ public class HudConduccion : MonoBehaviour
 
     // Avisos del mundo ("salto de 23 m"), encargos en curso y foto del mapa del tesoro
     private const float DuracionNota = 3.2f;
-    private Text _textoNota;
+    private FilaIconos _filaNota;
     private float _notaHasta, _notaNacida;
-    private string _nota = "";
+    private object[] _nota = new object[0];
     private Color _colorNota = Color.white;
-    private Text _textoEncargos;
-    private readonly List<KeyValuePair<string, string>> _encargos = new List<KeyValuePair<string, string>>();
+    private RectTransform _cajaEncargos;
+    private readonly List<KeyValuePair<string, object[]>> _encargos = new List<KeyValuePair<string, object[]>>();
     private RectTransform _marcoFoto;
     private Texture2D _foto;
     private string _pieFoto;
@@ -295,7 +295,7 @@ public class HudConduccion : MonoBehaviour
         if (teclado != null && teclado[_teclaCambiar].wasPressedThisFrame) pulsado = true;
 
         Gamepad mando = Gamepad.current;
-        // Select del mando abre el mapa (Minimapa); el estilo se cambia con la tecla
+        // Select del mando abre el mapa (MapaGrande); el estilo se cambia con la tecla
 
         if (pulsado)
         {
@@ -319,9 +319,9 @@ public class HudConduccion : MonoBehaviour
         _mostrarGasHasta = Time.unscaledTime + _segundosVisible;
         _mostrarCargaHasta = Time.unscaledTime + _segundosVisible;
 
-        if (avisar && _textoAviso != null)
+        if (avisar && _filaAviso != null)
         {
-            _textoAviso.text = Txt("HUD: " + _estilo.ToString().ToUpper() + "     [" + _teclaCambiar + "] PARA CAMBIAR");
+            _filaAviso.Poner(Accion.EstiloHud, Txt(_estilo.ToString()));
             _avisoHasta = Time.unscaledTime + 2.2f;
         }
     }
@@ -442,11 +442,8 @@ public class HudConduccion : MonoBehaviour
 
     private void ActualizarAviso()
     {
-        if (_textoAviso == null) return;
-        float a = Mathf.Clamp01((_avisoHasta - Time.unscaledTime) / 0.5f);
-        Color c = _textoAviso.color;
-        c.a = a;
-        _textoAviso.color = c;
+        if (_filaAviso == null) return;
+        _filaAviso.Alfa = Mathf.Clamp01((_avisoHasta - Time.unscaledTime) / 0.5f);
     }
 
     private void AnimarPulsos(float dt)
@@ -651,7 +648,7 @@ public class HudConduccion : MonoBehaviour
         _marcasBrujula.Clear();
         _iconosBrujula.Clear();
         _cintaBrujula = null;
-        _textoNota = null; _textoEncargos = null; _marcoFoto = null;
+        _filaNota = null; _cajaEncargos = null; _marcoFoto = null;
         _rumboMostrado = -1;
         _minusculas = _estilo == EstiloHud.Colina;
 
@@ -691,14 +688,10 @@ public class HudConduccion : MonoBehaviour
         ConstruirNotas(_lienzo.transform);
 
         // Aviso al cambiar de estilo (arriba al centro)
-        _textoAviso = _minusculas
-            ? CrearTextoSuave("Aviso", _lienzo.transform, 24, TextAnchor.MiddleCenter, _colorClaro, _fuenteFina)
-            : CrearTexto("Aviso", _lienzo.transform, 26, TextAnchor.MiddleCenter, _colorAmbar);
-        Fijar(_textoAviso.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, _estilo == EstiloHud.Colina ? -190f : -90f), new Vector2(900f, 40f));   // en Colina, bajo la brújula
-        Color transparente = _textoAviso.color;
-        transparente.a = 0f;
-        _textoAviso.color = transparente;
+        _filaAviso = FilaIconos.Crear("Aviso", _lienzo.transform, 30, TextAnchor.MiddleCenter,
+                                      _minusculas ? _colorClaro : _colorAmbar, _minusculas ? _fuenteFina : _fuenteGruesa);
+        _filaAviso.Colocar(new Vector2(0.5f, 1f), new Vector2(0f, _estilo == EstiloHud.Colina ? -190f : -90f));   // en Colina, bajo la brújula
+        _filaAviso.Alfa = 0f;
     }
 
     // ----- Colina: inspirado en "over the hill". Sin paneles, minúsculas, letra redondeada y sombra suave.
@@ -1010,7 +1003,8 @@ public class HudConduccion : MonoBehaviour
             Vector3 hacia = marca.Punto - coche;
             float distancia = new Vector2(hacia.x, hacia.z).magnitude;
             bool siempre = marca.Alcance <= 0f;
-            bool visible = marca.Visible && distancia > 12f && (siempre || distancia < marca.Alcance);
+            // Solo lo que se ve siempre: la tienda y tu marca del mapa. Los sitios de interés no ensucian la brújula
+            bool visible = siempre && marca.Visible && distancia > 12f;
 
             _iconosBrujula.TryGetValue(marca, out Image icono);
             if (!visible)
@@ -1060,23 +1054,25 @@ public class HudConduccion : MonoBehaviour
 
     // ---------------------------------------------------------------- avisos del mundo, encargos y foto
 
-    // Texto corto bajo la brújula. El último sustituye al anterior
-    public void Avisar(string texto, Color color)
+    // Iconos y un número bajo la brújula: [rampa] 23 m +15 $. El último sustituye al anterior (partes: ver FilaIconos)
+    public void Avisar(Color color, params object[] partes)
     {
-        _nota = texto;
+        _nota = partes ?? new object[0];
         _colorNota = color;
         _notaNacida = Time.unscaledTime;
         _notaHasta = _notaNacida + DuracionNota;
-        if (_textoNota != null) _textoNota.text = texto;
+        if (_filaNota == null) return;
+        _filaNota.Color = color;
+        _filaNota.Poner(_nota);
     }
 
-    // Línea fija encima de los indicadores mientras dura algo (un pasajero, un remolque). null la quita
-    public void PonerEncargo(string clave, string texto)
+    // Línea fija encima de los indicadores mientras dura algo: [persona] 45 $. Sin partes, se quita
+    public void PonerEncargo(string clave, params object[] partes)
     {
         int i = _encargos.FindIndex(e => e.Key == clave);
-        if (string.IsNullOrEmpty(texto)) { if (i >= 0) _encargos.RemoveAt(i); }
-        else if (i >= 0) _encargos[i] = new KeyValuePair<string, string>(clave, texto);
-        else _encargos.Add(new KeyValuePair<string, string>(clave, texto));
+        if (partes == null || partes.Length == 0) { if (i >= 0) _encargos.RemoveAt(i); }
+        else if (i >= 0) _encargos[i] = new KeyValuePair<string, object[]>(clave, partes);
+        else _encargos.Add(new KeyValuePair<string, object[]>(clave, partes));
         RefrescarEncargos();
     }
 
@@ -1101,13 +1097,15 @@ public class HudConduccion : MonoBehaviour
         bool colina = _estilo == EstiloHud.Colina;
         Vector2 arribaCentro = new Vector2(0.5f, 1f);
 
-        _textoNota = CrearTextoSuave("Nota", padre, 34, TextAnchor.MiddleCenter, Color.clear, _fuenteGruesa);
-        _textoNota.text = _nota;
-        Fijar(_textoNota.rectTransform, arribaCentro, arribaCentro, new Vector2(0f, colina ? -138f : -40f), new Vector2(1200f, 46f));
+        _filaNota = FilaIconos.Crear("Nota", padre, 40, TextAnchor.MiddleCenter, _colorNota, _fuenteGruesa);
+        _filaNota.Colocar(arribaCentro, new Vector2(0f, colina ? -138f : -40f));
+        _filaNota.Poner(_nota);
+        _filaNota.Alfa = 0f;
 
         // Encima de los inclinómetros en Colina; encima de los paneles en los demás
-        _textoEncargos = CrearTextoSuave("Encargos", padre, 24, TextAnchor.LowerLeft, _colorClaro, _fuenteFina);
-        Fijar(_textoEncargos.rectTransform, Vector2.zero, Vector2.zero, new Vector2(_margen.x + 12f, colina ? _margen.y + 116f : 180f), new Vector2(600f, 70f));
+        _cajaEncargos = new GameObject("Encargos", typeof(RectTransform)).GetComponent<RectTransform>();
+        _cajaEncargos.SetParent(padre, false);
+        Fijar(_cajaEncargos, Vector2.zero, Vector2.zero, new Vector2(_margen.x + 12f, colina ? _margen.y + 116f : 180f), new Vector2(600f, 70f));
         RefrescarEncargos();
 
         ConstruirFoto();
@@ -1115,10 +1113,16 @@ public class HudConduccion : MonoBehaviour
 
     private void RefrescarEncargos()
     {
-        if (_textoEncargos == null) return;
-        string texto = "";
-        foreach (KeyValuePair<string, string> encargo in _encargos) texto += (texto.Length > 0 ? "\n" : "") + encargo.Value;
-        _textoEncargos.text = texto;
+        if (_cajaEncargos == null) return;
+        for (int i = _cajaEncargos.childCount - 1; i >= 0; i--) Destroy(_cajaEncargos.GetChild(i).gameObject);
+
+        // Una fila por encargo, de abajo arriba
+        for (int i = 0; i < _encargos.Count; i++)
+        {
+            FilaIconos fila = FilaIconos.Crear("Encargo", _cajaEncargos, 32, TextAnchor.MiddleLeft, _colorClaro, _fuenteGruesa);
+            fila.Colocar(Vector2.zero, new Vector2(0f, 18f + i * 40f));
+            fila.Poner(_encargos[i].Value);
+        }
     }
 
     private void ConstruirFoto()
@@ -1146,10 +1150,11 @@ public class HudConduccion : MonoBehaviour
         imagen.raycastTarget = false;
         Fijar(imagen.rectTransform, arribaCentro, arribaCentro, new Vector2(0f, -12f), new Vector2(280f, 194f));
 
-        Text pie = CrearTextoSuave("Pie", _marcoFoto, 21, TextAnchor.MiddleCenter, new Color(0.32f, 0.21f, 0.12f), _fuenteGruesa);
-        pie.text = _pieFoto;
-        pie.GetComponent<Shadow>().enabled = false;
-        Fijar(pie.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(290f, 30f));
+        // Pie: [casa] ne, hacia dónde queda desde la base
+        FilaIconos pie = FilaIconos.Crear("Pie", _marcoFoto, 24, TextAnchor.MiddleCenter, new Color(0.32f, 0.21f, 0.12f), _fuenteGruesa);
+        pie.Sombra = false;
+        pie.Colocar(new Vector2(0.5f, 0f), new Vector2(0f, 24f));
+        pie.Poner(IconoMapa.Base, _pieFoto);
         ActualizarFoto();
     }
 
@@ -1163,12 +1168,12 @@ public class HudConduccion : MonoBehaviour
 
     private void ActualizarNota()
     {
-        if (_textoNota == null) return;
+        if (_filaNota == null) return;
         float ahora = Time.unscaledTime;
         float entrada = Mathf.Clamp01((ahora - _notaNacida) / 0.15f);
         float salida = Mathf.Clamp01((_notaHasta - ahora) / 0.5f);
-        _textoNota.color = Atenuado(_colorNota, _notaHasta > 0f ? Mathf.Min(entrada, salida) : 0f);
-        _textoNota.rectTransform.localScale = Vector3.one * (1f + 0.15f * (1f - entrada));
+        _filaNota.Alfa = _notaHasta > 0f ? Mathf.Min(entrada, salida) : 0f;
+        _filaNota.transform.localScale = Vector3.one * (1f + 0.15f * (1f - entrada));
     }
 
     // Blanco en terreno normal, ámbar si está muy inclinado, rojo si va a volcar
