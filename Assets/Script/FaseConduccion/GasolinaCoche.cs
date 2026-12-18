@@ -19,6 +19,7 @@ public class GasolinaCoche : MonoBehaviour
 
     private EntradaCoche _entrada;
     private MotorCoche _motor;
+    private SalidaManager _salida;
     private float _actual;
 
     public float Actual => _actual;
@@ -33,6 +34,7 @@ public class GasolinaCoche : MonoBehaviour
     private void Awake()
     {
         _entrada = GetComponent<EntradaCoche>();
+        _salida = FindFirstObjectByType<SalidaManager>();
         _motor = GetComponent<MotorCoche>();   // puede ser null: entonces no hay gasto de turbo
         _actual = _capacidad;
     }
@@ -40,6 +42,7 @@ public class GasolinaCoche : MonoBehaviour
     private void FixedUpdate()
     {
         if (_actual <= 0f) return;
+        if (_salida != null && !_salida.Explorando) return;   // en la tienda o entre salidas no se gasta
 
         float consumo = _consumoRalenti + _consumoAcelerando * Mathf.Abs(_entrada.Acelerador);
         if (_motor != null && _motor.TurboActivo) consumo += _consumoTurbo;

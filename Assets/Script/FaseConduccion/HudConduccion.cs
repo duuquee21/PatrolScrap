@@ -295,7 +295,7 @@ public class HudConduccion : MonoBehaviour
         if (teclado != null && teclado[_teclaCambiar].wasPressedThisFrame) pulsado = true;
 
         Gamepad mando = Gamepad.current;
-        if (mando != null && mando.selectButton.wasPressedThisFrame) pulsado = true;
+        // Select del mando abre el mapa (Minimapa); el estilo se cambia con la tecla
 
         if (pulsado)
         {

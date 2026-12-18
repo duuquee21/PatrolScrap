@@ -4,12 +4,13 @@ using System.Text;
 using UnityEngine;
 
 // Los coches que has remolcado hasta la tienda. Esperan aparcados junto al puesto hasta que tengas las piezas.
-// TiendaModo enseña el primero y llama a Arreglar
+// Al entregarlo cobras el remolque. Si además tienes las piezas, TiendaModo te deja arreglarlo y cobras el arreglo.
+// Los que no arregles se los lleva la grúa al empezar la siguiente salida: no se quedan en la tienda
 public class EncargosTaller : MonoBehaviour
 {
     [Header("Pago")]
-    [SerializeField] private float _multiplicadorPiezas = 1.5f;   // sobre su valor habitual
-    [SerializeField] private int _pagoRemolque = 30;
+    [SerializeField] private float _multiplicadorPiezas = 1.5f;   // arreglo: sobre el valor habitual de las piezas
+    [SerializeField] private int _pagoRemolque = 30;              // se cobra al entregarlo, haya piezas o no
     [SerializeField] private float _pagoPorMetro = 0.06f;         // por cada metro remolcado
     [SerializeField] private int _pagoMaximoDistancia = 90;
 
@@ -32,6 +33,37 @@ public class EncargosTaller : MonoBehaviour
         _tienda = FindFirstObjectByType<TiendaDestino>();
     }
 
+    private void Start()
+    {
+        if (SitiosInteres.Salida != null) SitiosInteres.Salida.NuevaSalida += Despedir;
+    }
+
+    private void OnDestroy()
+    {
+        if (SitiosInteres.Salida != null) SitiosInteres.Salida.NuevaSalida -= Despedir;
+    }
+
+    // Al salir otra vez, los que no has arreglado se van (el remolque ya lo cobraste)
+    private void Despedir()
+    {
+        if (_coches.Count == 0) return;
+        foreach (CocheAveriado coche in _coches)
+        {
+            if (coche == null) continue;
+            if (coche.Dueno != null) Destroy(coche.Dueno.gameObject);
+            Destroy(coche.gameObject);
+        }
+        _coches.Clear();
+        Cambiado?.Invoke();
+    }
+
+    // Lo que te pagan nada más dejarlo en la tienda
+    public int PagoRemolque(CocheAveriado coche)
+    {
+        float distancia = Mathf.Min(_pagoMaximoDistancia, coche.Recorrido * _pagoPorMetro);
+        return Mathf.RoundToInt(_pagoRemolque + distancia);
+    }
+
     // false si no queda sitio para aparcar
     public bool Recibir(CocheAveriado coche)
     {
@@ -49,6 +81,11 @@ public class EncargosTaller : MonoBehaviour
             if (coche.Dueno != null) coche.Dueno.transform.SetParent(transform, true);
             coche.Aparcar(punto, Quaternion.LookRotation(frente) * Quaternion.Euler(0f, plaza.x > 0f ? -25f : 25f, 0f));
             _coches.Add(coche);
+
+            int pago = PagoRemolque(coche);
+            if (SitiosInteres.Cartera != null) SitiosInteres.Cartera.Ingresar(pago);
+            SitiosInteres.Avisar("remolque entregado  +" + pago + UiMinima.Moneda, UiMinima.Verde);
+
             Cambiado?.Invoke();
             return true;
         }
@@ -91,8 +128,7 @@ public class EncargosTaller : MonoBehaviour
         if (!HayEncargo) return 0;
         float valor = 0f;
         foreach (KeyValuePair<MaterialChatarra, int> par in _coches[0].Necesita) valor += par.Key.ValorBase * par.Value;
-        float distancia = Mathf.Min(_pagoMaximoDistancia, _coches[0].Recorrido * _pagoPorMetro);
-        return Mathf.RoundToInt(valor * _multiplicadorPiezas + _pagoRemolque + distancia);
+        return Mathf.RoundToInt(valor * _multiplicadorPiezas);   // el remolque ya se cobró al entregarlo
     }
 
     public bool PuedeArreglar()

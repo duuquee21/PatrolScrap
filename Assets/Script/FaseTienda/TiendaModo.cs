@@ -19,7 +19,7 @@ public class TiendaModo : MonoBehaviour
     [SerializeField] private Mostrador _mostrador;
 
     [Header("Gasolina")]
-    [SerializeField, Min(1)] private int _precioGasolina = 2;   // $ por cada unidad del depósito
+    [SerializeField, Min(1)] private int _precioDepositoLleno = 40;   // $ que cuesta llenar el depósito desde vacío
 
     [Header("Cámara (se coloca sola delante del puesto)")]
     [SerializeField] private float _distanciaCamara = 15f;      // m delante del puesto
@@ -341,8 +341,14 @@ public class TiendaModo : MonoBehaviour
         float falta = _gasolina.Capacidad - _gasolina.Actual;
         if (falta < 0.5f) return 0;
 
-        int quePuedesPagar = _cartera.Dinero / _precioGasolina;
-        return Mathf.Min(Mathf.CeilToInt(falta), quePuedesPagar);
+        float quePuedesPagar = _cartera.Dinero * _gasolina.Capacidad / _precioDepositoLleno;
+        return Mathf.Min(Mathf.CeilToInt(falta), Mathf.FloorToInt(quePuedesPagar));
+    }
+
+    // Lo que cuestan esas unidades, redondeado hacia arriba (como mínimo 1)
+    private int Coste(int unidades)
+    {
+        return Mathf.Max(1, Mathf.CeilToInt(unidades * _precioDepositoLleno / _gasolina.Capacidad));
     }
 
     // Se llama al abrir y cada vez que cambia el dinero o la gasolina
@@ -365,7 +371,8 @@ public class TiendaModo : MonoBehaviour
 
         if (falta < 0.5f) _etiquetaGasolina.text = "depósito lleno";
         else if (unidades <= 0) _etiquetaGasolina.text = "sin dinero para gasolina";
-        else _etiquetaGasolina.text = "llenar  -" + (unidades * _precioGasolina) + UiMinima.Moneda;
+        else if (unidades < Mathf.CeilToInt(falta)) _etiquetaGasolina.text = "echar " + Mathf.RoundToInt(100f * unidades / _gasolina.Capacidad) + "%  -" + Coste(unidades) + UiMinima.Moneda;
+        else _etiquetaGasolina.text = "llenar  -" + Coste(unidades) + UiMinima.Moneda;
     }
 
     private void ComprarGasolina()
@@ -373,9 +380,11 @@ public class TiendaModo : MonoBehaviour
         int unidades = UnidadesComprables();
         if (unidades <= 0) return;
 
-        if (_cartera.TryPagar(unidades * _precioGasolina))
+        bool lleno = unidades >= _gasolina.Capacidad - _gasolina.Actual;
+        if (_cartera.TryPagar(Coste(unidades)))
         {
-            _gasolina.Rellenar(unidades);
+            if (lleno) _gasolina.RellenarTodo();   // al 100 %, sin decimales que se queden por el camino
+            else _gasolina.Rellenar(unidades);
             ActualizarGasolina();
         }
     }
